@@ -1,0 +1,225 @@
+# Cadence — Deadline Conflict Avoidance Planner
+
+**Cadence** is a MERN stack personal workload and deadline planning web application built for students, interns, and working professionals who juggle overlapping assignments, exams, assessments, and personal commitments.
+
+Instead of acting as a passive to-do list, Cadence compares your **remaining task effort** against your **realistic daily productive availability** before each deadline, detects time shortages in advance, suggests a flexible day-by-day plan, and helps you use spare time slots effectively.
+
+---
+
+## Problem Statement
+
+Conventional task managers record deadlines and checklists, but leave users to figure out on their own whether they actually have enough productive hours to finish everything on time. A task due tomorrow cannot be completed using free hours next weekend, and unexpected schedule changes quickly make static plans outdated.
+
+## Proposed Solution
+
+Cadence uses transparent, rule-based JavaScript calculations on the backend to:
+- Evaluate cumulative workload against productive time available **before each deadline**.
+- Classify tasks as **Safe**, **Tight**, **At Risk**, or **Overdue** with plain-language explanations.
+- Distribute remaining work into realistic daily capacity without rigid hour-by-hour timetables.
+- Automatically recalculate the plan whenever tasks, progress, or availability change.
+- Distinguish **Fixed** deadlines (exams, assessments) from **Flexible** deadlines (self-study, personal projects) when suggesting conflict resolutions.
+
+## Target Users
+
+- University students managing assignments, practicals, and examinations.
+- Interns and job applicants balancing technical assessments and interviews.
+- Working professionals tracking overlapping deliverables.
+
+---
+
+## Features & Functionality
+
+- **Dashboard & Workload Overview**: Personalised greeting, active/completed/at-risk counts, today's suggested workload, utilisation progress, active conflict warnings with actionable suggestions, and upcoming commitments.
+- **Task Management & Subtasks**: Create, edit, delete (with confirmation), complete/reopen tasks, manage checklist subtasks, log partial progress, search, filter (status, category, priority, Fixed/Flexible), and sort.
+- **Availability & Preferences**: Configure weekday productive hours, daily active time windows (`startTime`–`endTime`), unavailable days, date-specific overrides, display name, and light/dark theme.
+- **Deadline Conflict Detection**: Cumulative and individual shortage detection, same-day deadline handling, and human-readable conflict explanations.
+- **Flexible Workload Distribution & Weekly Planner**: Week-by-week view (Previous / Current / Next week) with daily capacity bars, suggested allocations, and overloaded-day indicators.
+- **Available Time Finder**: Select `15m`, `30m`, `45m`, `1h`, `2h`, or a custom duration to find pending tasks that fit right now (or partial-progress suggestions).
+- **Productivity Insights**: Real data-driven Chart.js summaries (task status breakdown, remaining workload by category, completion rate, and recorded effort).
+- **Focus Mode**: Optional 25-minute / 50-minute session timer linked to active tasks to log elapsed minutes directly to task progress.
+
+---
+
+## Technologies Used
+
+- **Frontend**: React 18, Vite, JavaScript (JSX), React Router, Bootstrap 5, Bootstrap Icons, Custom CSS variables (Light/Dark themes), Chart.js (`react-chartjs-2`), Native Fetch API.
+- **Backend**: Node.js, Express.js, dotenv, cors.
+- **Database**: MongoDB with Mongoose ODM.
+- **Testing**: Node.js built-in test runner (`node --test`).
+
+---
+
+## Application Architecture & Folder Structure
+
+```text
+Deadline-Planner/
+├── client/                     # React + Vite frontend
+│   ├── src/
+│   │   ├── components/         # Reusable UI (Sidebar, Modals, Toast, EmptyState)
+│   │   ├── pages/              # Dashboard, Tasks, WeeklyPlanner, Insights, Focus, Settings
+│   │   ├── services/api.js     # Fetch API client for backend REST endpoints
+│   │   ├── styles/theme.css    # Light/Dark CSS variables and layout styles
+│   │   ├── utils/formatters.js # Duration, date, and badge helpers
+│   │   ├── App.jsx             # Root routing, theme state, global data sync
+│   │   └── main.jsx            # React entry point
+│   ├── index.html
+│   └── vite.config.js          # Proxies /api to http://localhost:5000
+├── server/                     # Node.js + Express backend
+│   ├── config/db.js            # MongoDB connection helper
+│   ├── controllers/            # Route handlers (tasks, settings, planner)
+│   ├── middleware/             # DB connection guard, 404 & error handler
+│   ├── models/                 # Mongoose schemas (Task, Settings)
+│   ├── routes/                 # Express REST routes
+│   ├── tests/                  # Automated unit tests (node --test)
+│   ├── utils/
+│   │   ├── plannerEngine.js    # Conflict detection, scheduling & time finder
+│   │   ├── sampleData.js       # Relative-date demonstration dataset
+│   │   ├── seedRunner.js       # Optional CLI seed script
+│   │   └── validation.js       # Request payload & ObjectId validation
+│   ├── .env.example
+│   └── server.js               # Express app entry point
+├── docs/
+│   ├── PROJECT_GUIDE.md        # Beginner-friendly architecture walkthrough
+│   └── AI_USAGE.md             # Transparent AI & Code0 usage log
+├── .gitignore
+└── README.md
+```
+
+---
+
+## Database Design
+
+1. **`tasks` Collection (`server/models/Task.js`)**:
+   - `title`, `description`, `category` (`Academic`, `Internship`, `Work`, `Personal`, `Other`)
+   - `deadline` (Date), `estimatedMinutes` (Integer >= 5), `completedMinutes` (Integer >= 0)
+   - `priority` (`High`, `Medium`, `Low`), `status` (`Pending`, `In Progress`, `Completed`)
+   - `deadlineType` (`Fixed`, `Flexible`), `resourceLink` (optional URL), `completedAt` (Date)
+   - `subtasks`: Embedded array of `{ title, isCompleted }`
+2. **`settings` Collection (`server/models/Settings.js`)**:
+   - Single-user configuration document (`key: 'default'`)
+   - `displayName`, `theme` (`light` | `dark`)
+   - `weeklyAvailability`: Per-weekday `{ isAvailable, startTime, endTime, productiveMinutes }`
+   - `dateOverrides`: Array of `{ date, isAvailable, startTime, endTime, productiveMinutes, note }`
+
+---
+
+## Important API Endpoints
+
+| Method | Endpoint | Purpose |
+| :--- | :--- | :--- |
+| `GET` | `/api/health` | Check server and MongoDB connection status |
+| `GET` | `/api/tasks` | List tasks with optional search, filter, and sort params |
+| `POST` | `/api/tasks` | Create a new task with validation |
+| `PUT` | `/api/tasks/:id` | Update task fields or subtasks |
+| `DELETE` | `/api/tasks/:id` | Delete a task |
+| `PATCH` | `/api/tasks/:id/toggle` | Toggle task between Completed and Pending/In Progress |
+| `PATCH` | `/api/tasks/:id/progress` | Log additional completed minutes |
+| `GET` | `/api/settings` | Fetch user availability and preferences |
+| `PUT` | `/api/settings` | Update availability, overrides, display name, or theme |
+| `GET` | `/api/planner` | Run conflict detection and daily workload distribution |
+| `GET` | `/api/planner/available-time?minutes=30` | Find tasks fitting within a free duration |
+| `POST` | `/api/planner/seed` | Optionally load relative-date demonstration tasks |
+
+---
+
+## Workload Distribution & Conflict Detection Logic
+
+All duration math uses **integer minutes** and **local time** (`server/utils/plannerEngine.js`):
+1. **Daily Availability**: Checks `dateOverrides` first, then `weeklyAvailability`. Today's capacity is capped by the remaining minutes between the current time and the configured `endTime` so past hours are never counted.
+2. **Cumulative Conflict Check**: Incomplete tasks are sorted by `deadline` ascending, then `priority` (`High` > `Medium` > `Low`). For each task, cumulative remaining minutes are compared against total productive minutes available between `now` and that task's exact deadline:
+   - **Overdue**: Deadline has already passed.
+   - **At Risk**: Cumulative or individual remaining effort exceeds available minutes before the deadline.
+   - **Tight**: No shortage, but remaining buffer is under 60 minutes or utilisation is >= 85%.
+   - **Safe**: Sufficient capacity with comfortable buffer.
+3. **Flexible Distribution**: Remaining minutes are allocated day-by-day up to each task's deadline without exceeding daily capacity. Any overflow is explicitly reported under `unscheduledWork`.
+
+---
+
+## Prerequisites & Installation
+
+- **Node.js** (v18+ recommended; tested on v24.19.0) and **npm**
+- **MongoDB** (local Community Server on `127.0.0.1:27017` or a MongoDB Atlas connection string)
+
+### 1. Configure Environment Variables
+
+Create `server/.env` from `server/.env.example`:
+
+```env
+PORT=5000
+MONGODB_URI=mongodb://127.0.0.1:27017/cadence_planner
+CLIENT_URL=http://localhost:5173
+```
+
+### 2. Install Dependencies
+
+```bash
+cd server
+npm install
+
+cd ../client
+npm install
+```
+
+### 3. Run the Application
+
+Start the backend (in `server/`):
+```bash
+npm run dev
+```
+
+Start the frontend (in `client/`):
+```bash
+npm run dev
+```
+
+Open `http://localhost:5173` in your browser.
+
+### Optional Sample Data
+
+You can load demonstration tasks from **Availability & Settings -> Load Sample Tasks** in the UI, or via CLI in `server/`:
+```bash
+npm run seed
+```
+
+---
+
+## Testing
+
+Run backend unit tests (using Node's built-in test runner):
+```bash
+cd server
+npm test
+```
+
+Verified unit tests (`12/12` passing) cover:
+- Shortage detection (Case A: 8h required vs 5h available = 3h short)
+- Early deadline protection (Case B: early shortage not masked by later weekly hours)
+- Completed task exclusion (Case C)
+- Partial progress subtraction (Case D)
+- Unavailable days & date overrides
+- Same-day deadline & current-time window capping
+- Overdue task classification
+- Available Time Finder filtering & sorting
+- Empty task list handling
+- Input validation & ObjectId checks
+
+Verify frontend production build:
+```bash
+cd client
+npm run build
+```
+
+---
+
+## Known Limitations
+
+- **Single-User Local Planner**: Designed as a single-user personal planner without multi-user authentication or login accounts.
+- **Rule-Based Heuristic**: Uses deterministic deadline-first + priority sorting rather than mathematical optimisation; it provides practical daily suggestions rather than guaranteed optimal schedules.
+- **Local Timezone Assumption**: Designed around the user's local system timezone (tested for India Standard Time).
+- **Live MongoDB Required for Persistence**: All task and settings endpoints require a running MongoDB instance (local or Atlas); only the UI theme preference is cached in `localStorage`.
+
+---
+
+## AI-Assisted Development
+
+This project was built with AI assistance using Antigravity for architecture, implementation, and unit testing, with **Code0** reserved for independent VS Code review and verification. See [docs/AI_USAGE.md](docs/AI_USAGE.md) for the full, honest log.
