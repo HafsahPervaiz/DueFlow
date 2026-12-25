@@ -1,0 +1,374 @@
+import React, { useState, useEffect } from 'react';
+import ConfirmModal from '../components/ConfirmModal';
+
+const WEEKDAYS = [
+  { key: 'monday', label: 'Monday' },
+  { key: 'tuesday', label: 'Tuesday' },
+  { key: 'wednesday', label: 'Wednesday' },
+  { key: 'thursday', label: 'Thursday' },
+  { key: 'friday', label: 'Friday' },
+  { key: 'saturday', label: 'Saturday' },
+  { key: 'sunday', label: 'Sunday' },
+];
+
+export default function SettingsPage({
+  settings,
+  theme,
+  onToggleTheme,
+  onSaveSettings,
+  onLoadSampleData,
+}) {
+  const [displayName, setDisplayName] = useState('Hafsah');
+  const [weeklyAvailability, setWeeklyAvailability] = useState({});
+  const [dateOverrides, setDateOverrides] = useState([]);
+  const [newOverrideDate, setNewOverrideDate] = useState('');
+  const [newOverrideHours, setNewOverrideHours] = useState(2);
+  const [newOverrideAvailable, setNewOverrideAvailable] = useState(true);
+  const [newOverrideNote, setNewOverrideNote] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const [showSampleConfirm, setShowSampleConfirm] = useState(false);
+  const [isSeeding, setIsSeeding] = useState(false);
+
+  useEffect(() => {
+    if (!settings) return;
+    setDisplayName(settings.displayName || 'Hafsah');
+    setWeeklyAvailability(settings.weeklyAvailability || {});
+    setDateOverrides(settings.dateOverrides || []);
+  }, [settings]);
+
+  function updateDayField(dayKey, field, value) {
+    setWeeklyAvailability((prev) => ({
+      ...prev,
+      [dayKey]: {
+        ...prev[dayKey],
+        [field]: value,
+      },
+    }));
+  }
+
+  function handleAddOverride() {
+    if (!newOverrideDate) return;
+    const exists = dateOverrides.some((o) => o.date === newOverrideDate);
+    if (exists) return;
+    const mins = newOverrideAvailable
+      ? Math.round(Number(newOverrideHours) * 60)
+      : 0;
+    setDateOverrides((prev) => [
+      ...prev,
+      {
+        date: newOverrideDate,
+        isAvailable: newOverrideAvailable,
+        startTime: '09:00',
+        endTime: '21:00',
+        productiveMinutes: mins,
+        note: newOverrideNote.trim(),
+      },
+    ]);
+    setNewOverrideDate('');
+    setNewOverrideNote('');
+  }
+
+  function handleRemoveOverride(dateStr) {
+    setDateOverrides((prev) => prev.filter((o) => o.date !== dateStr));
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
+      await onSaveSettings({
+        displayName: displayName.trim() || 'Hafsah',
+        weeklyAvailability,
+        dateOverrides,
+        theme,
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function handleConfirmSeed() {
+    setIsSeeding(true);
+    try {
+      await onLoadSampleData(true);
+      setShowSampleConfirm(false);
+    } finally {
+      setIsSeeding(false);
+    }
+  }
+
+  return (
+    <div className="d-flex flex-column gap-4">
+      <div>
+        <h4 className="fw-bold mb-1">Availability &amp; Settings</h4>
+        <p className="text-muted-theme small mb-0">
+          Configure realistic daily productive hours, unavailable days, and preferences.
+        </p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="d-flex flex-column gap-4">
+        {/* Profile & Theme */}
+        <div className="surface-card">
+          <h6 className="fw-bold mb-3">Profile &amp; Appearance</h6>
+          <div className="row g-3 align-items-end">
+            <div className="col-md-6">
+              <label className="form-label small fw-semibold">Display Name</label>
+              <input
+                type="text"
+                className="form-control"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                maxLength={60}
+                required
+              />
+            </div>
+            <div className="col-md-6">
+              <label className="form-label small fw-semibold d-block">
+                Theme Preference
+              </label>
+              <button
+                type="button"
+                className="btn btn-outline-theme"
+                onClick={onToggleTheme}
+              >
+                <i
+                  className={`bi ${
+                    theme === 'dark' ? 'bi-sun' : 'bi-moon-stars'
+                  } me-2`}
+                />
+                {theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Weekly Availability */}
+        <div className="surface-card">
+          <h6 className="fw-bold mb-1">Weekly Productive Availability</h6>
+          <p className="text-muted-theme small mb-3">
+            Set your realistic productive hours and active time window for each weekday.
+          </p>
+
+          <div className="d-flex flex-column gap-2">
+            {WEEKDAYS.map(({ key, label }) => {
+              const day = weeklyAvailability[key] || {
+                isAvailable: true,
+                startTime: '09:00',
+                endTime: '21:00',
+                productiveMinutes: 240,
+              };
+              const hoursValue = Number((day.productiveMinutes / 60).toFixed(2));
+
+              return (
+                <div
+                  key={key}
+                  className="subtle-panel p-2 px-3 row g-2 align-items-center mx-0"
+                >
+                  <div className="col-md-3">
+                    <div className="form-check form-switch mb-0">
+                      <input
+                        className="form-check-input"
+                        type="checkbox"
+                        checked={Boolean(day.isAvailable)}
+                        onChange={(e) =>
+                          updateDayField(key, 'isAvailable', e.target.checked)
+                        }
+                        id={`avail-${key}`}
+                      />
+                      <label
+                        className="form-check-label fw-semibold small"
+                        htmlFor={`avail-${key}`}
+                      >
+                        {label}
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="col-6 col-md-3">
+                    <div className="input-group input-group-sm">
+                      <span className="input-group-text">From</span>
+                      <input
+                        type="time"
+                        className="form-control"
+                        value={day.startTime || '09:00'}
+                        disabled={!day.isAvailable}
+                        onChange={(e) =>
+                          updateDayField(key, 'startTime', e.target.value)
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="col-6 col-md-3">
+                    <div className="input-group input-group-sm">
+                      <span className="input-group-text">To</span>
+                      <input
+                        type="time"
+                        className="form-control"
+                        value={day.endTime || '21:00'}
+                        disabled={!day.isAvailable}
+                        onChange={(e) =>
+                          updateDayField(key, 'endTime', e.target.value)
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="col-md-3">
+                    <div className="input-group input-group-sm">
+                      <input
+                        type="number"
+                        min="0"
+                        max="16"
+                        step="0.5"
+                        className="form-control"
+                        value={day.isAvailable ? hoursValue : 0}
+                        disabled={!day.isAvailable}
+                        onChange={(e) =>
+                          updateDayField(
+                            key,
+                            'productiveMinutes',
+                            Math.round(Math.max(0, Number(e.target.value)) * 60)
+                          )
+                        }
+                      />
+                      <span className="input-group-text">hrs/day</span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Date Overrides */}
+        <div className="surface-card">
+          <h6 className="fw-bold mb-1">Date-Specific Adjustments (Optional)</h6>
+          <p className="text-muted-theme small mb-3">
+            Mark a specific date as unavailable (e.g., exam day or travel) or adjust hours.
+          </p>
+
+          <div className="row g-2 align-items-end mb-3">
+            <div className="col-md-3">
+              <label className="form-label small text-muted-theme mb-1">Date</label>
+              <input
+                type="date"
+                className="form-control form-control-sm"
+                value={newOverrideDate}
+                onChange={(e) => setNewOverrideDate(e.target.value)}
+              />
+            </div>
+            <div className="col-md-2">
+              <label className="form-label small text-muted-theme mb-1">Status</label>
+              <select
+                className="form-select form-select-sm"
+                value={newOverrideAvailable ? 'yes' : 'no'}
+                onChange={(e) => setNewOverrideAvailable(e.target.value === 'yes')}
+              >
+                <option value="yes">Available</option>
+                <option value="no">Unavailable</option>
+              </select>
+            </div>
+            <div className="col-md-2">
+              <label className="form-label small text-muted-theme mb-1">Hours</label>
+              <input
+                type="number"
+                min="0"
+                max="16"
+                step="0.5"
+                className="form-control form-control-sm"
+                value={newOverrideAvailable ? newOverrideHours : 0}
+                disabled={!newOverrideAvailable}
+                onChange={(e) => setNewOverrideHours(Number(e.target.value))}
+              />
+            </div>
+            <div className="col-md-3">
+              <label className="form-label small text-muted-theme mb-1">Note</label>
+              <input
+                type="text"
+                className="form-control form-control-sm"
+                placeholder="e.g., University exam"
+                value={newOverrideNote}
+                onChange={(e) => setNewOverrideNote(e.target.value)}
+              />
+            </div>
+            <div className="col-md-2">
+              <button
+                type="button"
+                className="btn btn-outline-theme btn-sm w-100"
+                onClick={handleAddOverride}
+              >
+                Add Date
+              </button>
+            </div>
+          </div>
+
+          {dateOverrides.length > 0 && (
+            <div className="d-flex flex-column gap-2">
+              {dateOverrides.map((ov) => (
+                <div
+                  key={ov.date}
+                  className="subtle-panel p-2 px-3 d-flex align-items-center justify-content-between small"
+                >
+                  <div>
+                    <span className="fw-semibold">{ov.date}</span> —{' '}
+                    {ov.isAvailable
+                      ? `${(ov.productiveMinutes / 60).toFixed(1)}h available`
+                      : 'Unavailable'}
+                    {ov.note ? ` (${ov.note})` : ''}
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-sm text-danger p-0"
+                    onClick={() => handleRemoveOverride(ov.date)}
+                  >
+                    <i className="bi bi-x-circle" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="d-flex justify-content-end">
+          <button type="submit" className="btn btn-teal px-4" disabled={isSaving}>
+            {isSaving ? 'Saving...' : 'Save Availability & Settings'}
+          </button>
+        </div>
+      </form>
+
+      {/* Demonstration Sample Data */}
+      <div className="surface-card">
+        <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
+          <div>
+            <h6 className="fw-bold mb-1">Demonstration Sample Data</h6>
+            <p className="text-muted-theme small mb-0">
+              Load realistic student &amp; internship tasks with relative deadlines to
+              demonstrate conflict detection and workload planning.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-outline-theme btn-sm"
+            onClick={() => setShowSampleConfirm(true)}
+          >
+            <i className="bi bi-database-add me-1" />
+            Load Sample Tasks
+          </button>
+        </div>
+      </div>
+
+      <ConfirmModal
+        show={showSampleConfirm}
+        title="Load Sample Demonstration Data?"
+        message="This will replace your current tasks with a curated set of sample tasks using relative dates. Your availability settings will be preserved."
+        confirmLabel="Load Sample Data"
+        confirmVariant="primary"
+        isBusy={isSeeding}
+        onConfirm={handleConfirmSeed}
+        onCancel={() => setShowSampleConfirm(false)}
+      />
+    </div>
+  );
+}
