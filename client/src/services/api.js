@@ -14,7 +14,7 @@ async function request(path, options = {}) {
     response = await fetch(`${API_BASE}${path}`, config);
   } catch {
     throw new Error(
-      'Unable to reach the Cadence backend server. Please ensure the server is running.'
+      'Unable to reach the DueFlow backend server. Please ensure the server is running.'
     );
   }
 

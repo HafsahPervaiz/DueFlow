@@ -21,7 +21,9 @@ ChartJS.register(
   BarElement
 );
 
-export default function InsightsPage({ tasks, planner, onOpenNewTask }) {
+export default function InsightsPage({ tasks, planner, theme, onOpenNewTask }) {
+  const isDark = theme === 'dark';
+
   const stats = useMemo(() => {
     const all = tasks || [];
     const total = all.length;
@@ -66,31 +68,29 @@ export default function InsightsPage({ tasks, planner, onOpenNewTask }) {
 
   if (stats.total === 0) {
     return (
-      <div className="d-flex flex-column gap-4">
-        <div>
-          <h4 className="fw-bold mb-1">Productivity Insights</h4>
-          <p className="text-muted-theme small mb-0">
-            Real metrics calculated from your recorded tasks and progress.
-          </p>
-        </div>
-        <div className="surface-card">
-          <EmptyState
-            title="Not enough data for insights yet"
-            description="Create tasks and record progress to see your completion rate, category workload distribution, and effort summary."
-            actionLabel="Create Task"
-            onAction={onOpenNewTask}
-          />
-        </div>
+      <div className="surface-card">
+        <EmptyState
+          icon="bi-bar-chart-line"
+          title="No insights to show yet"
+          description="Add tasks and log progress to see your completion breakdown and remaining workload by category."
+          actionLabel="Create Task"
+          onAction={onOpenNewTask}
+        />
       </div>
     );
   }
+
+  const labelColor = isDark ? '#A7B2C3' : '#64748B';
+  const gridColor = isDark ? '#323C4A' : '#E2E6EB';
 
   const statusChartData = {
     labels: ['Completed', 'In Progress', 'Pending'],
     datasets: [
       {
         data: [stats.completed, stats.inProgress, stats.pending],
-        backgroundColor: ['#087F78', '#3B82F6', '#94A3B8'],
+        backgroundColor: isDark
+          ? ['#72C7A5', '#83ADE5', '#64748B']
+          : ['#32836B', '#426FA8', '#94A3B8'],
         borderWidth: 0,
       },
     ],
@@ -102,7 +102,7 @@ export default function InsightsPage({ tasks, planner, onOpenNewTask }) {
       {
         label: 'Remaining Hours',
         data: stats.categoryHours,
-        backgroundColor: '#087F78',
+        backgroundColor: isDark ? '#83ADE5' : '#426FA8',
         borderRadius: 6,
       },
     ],
@@ -110,48 +110,41 @@ export default function InsightsPage({ tasks, planner, onOpenNewTask }) {
 
   return (
     <div className="d-flex flex-column gap-4">
-      <div>
-        <h4 className="fw-bold mb-1">Productivity Insights</h4>
-        <p className="text-muted-theme small mb-0">
-          Real-time summary of task completion, remaining category workload, and effort.
-        </p>
-      </div>
-
       <div className="row g-3">
         <div className="col-md-4">
           <div className="surface-card h-100">
-            <div className="text-muted-theme small">Completion Rate</div>
-            <div className="fs-3 fw-bold mt-1">{stats.completionRate}%</div>
-            <div className="small text-secondary-theme">
-              {stats.completed} of {stats.total} tasks completed
+            <div className="text-secondary-theme small">Completion Rate</div>
+            <div className="fs-4 fw-semibold mt-1">{stats.completionRate}%</div>
+            <div className="small text-muted-theme">
+              {stats.completed} of {stats.total} tasks finished
             </div>
           </div>
         </div>
         <div className="col-md-4">
           <div className="surface-card h-100">
-            <div className="text-muted-theme small">Recorded Effort</div>
-            <div className="fs-3 fw-bold mt-1">
+            <div className="text-secondary-theme small">Logged Effort</div>
+            <div className="fs-4 fw-semibold mt-1">
               {formatDuration(stats.totalCompletedMins)}
             </div>
-            <div className="small text-secondary-theme">
-              out of {formatDuration(stats.totalEstimated)} total estimated
+            <div className="small text-muted-theme">
+              of {formatDuration(stats.totalEstimated)} estimated
             </div>
           </div>
         </div>
         <div className="col-md-4">
           <div className="surface-card h-100">
-            <div className="text-muted-theme small">Overdue Tasks</div>
+            <div className="text-secondary-theme small">Needs Attention</div>
             <div
-              className={`fs-3 fw-bold mt-1 ${
-                (planner?.summary?.overdueCount || 0) > 0
-                  ? 'text-danger'
-                  : 'text-success'
+              className={`fs-4 fw-semibold mt-1 ${
+                (planner?.summary?.atRiskCount || 0) > 0
+                  ? 'text-status-danger'
+                  : 'text-status-success'
               }`}
             >
-              {planner?.summary?.overdueCount || 0}
+              {planner?.summary?.atRiskCount || 0}
             </div>
-            <div className="small text-secondary-theme">
-              {planner?.summary?.atRiskCount || 0} total tasks needing attention
+            <div className="small text-muted-theme">
+              {planner?.summary?.overdueCount || 0} overdue tasks
             </div>
           </div>
         </div>
@@ -160,12 +153,17 @@ export default function InsightsPage({ tasks, planner, onOpenNewTask }) {
       <div className="row g-4">
         <div className="col-lg-5">
           <div className="surface-card h-100">
-            <h6 className="fw-bold mb-3">Task Status Breakdown</h6>
-            <div style={{ maxWidth: '280px', margin: '0 auto' }}>
+            <h6 className="fw-semibold mb-3">Task Status</h6>
+            <div style={{ maxWidth: '260px', margin: '0 auto' }}>
               <Doughnut
                 data={statusChartData}
                 options={{
-                  plugins: { legend: { position: 'bottom' } },
+                  plugins: {
+                    legend: {
+                      position: 'bottom',
+                      labels: { color: labelColor, boxWidth: 12, padding: 16 },
+                    },
+                  },
                 }}
               />
             </div>
@@ -174,14 +172,22 @@ export default function InsightsPage({ tasks, planner, onOpenNewTask }) {
 
         <div className="col-lg-7">
           <div className="surface-card h-100">
-            <h6 className="fw-bold mb-3">Remaining Workload by Category (Hours)</h6>
+            <h6 className="fw-semibold mb-3">Remaining Workload by Category (Hours)</h6>
             <Bar
               data={categoryChartData}
               options={{
                 responsive: true,
                 plugins: { legend: { display: false } },
                 scales: {
-                  y: { beginAtZero: true },
+                  x: {
+                    ticks: { color: labelColor },
+                    grid: { display: false },
+                  },
+                  y: {
+                    beginAtZero: true,
+                    ticks: { color: labelColor },
+                    grid: { color: gridColor },
+                  },
                 },
               }}
             />

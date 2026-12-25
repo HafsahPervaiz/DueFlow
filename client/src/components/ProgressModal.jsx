@@ -46,12 +46,12 @@ export default function ProgressModal({ show, task, onClose, onSave }) {
       className="modal d-block"
       tabIndex="-1"
       role="dialog"
-      style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)' }}
+      style={{ backgroundColor: 'rgba(17, 21, 27, 0.6)' }}
     >
       <div className="modal-dialog modal-dialog-centered">
         <form className="modal-content" onSubmit={handleSubmit}>
           <div className="modal-header">
-            <h5 className="modal-title fw-semibold">Log Progress</h5>
+            <h5 className="modal-title fw-semibold fs-6">Log Progress</h5>
             <button
               type="button"
               className="btn-close"
@@ -64,7 +64,7 @@ export default function ProgressModal({ show, task, onClose, onSave }) {
             {error && <div className="alert alert-danger py-2 small">{error}</div>}
             <p className="fw-semibold mb-1">{task.title}</p>
             <p className="small text-muted-theme mb-3">
-              Completed: {formatDuration(task.completedMinutes)} /{' '}
+              Completed: {formatDuration(task.completedMinutes)} of{' '}
               {formatDuration(task.estimatedMinutes)} ({formatDuration(remaining)}{' '}
               remaining)
             </p>
@@ -78,7 +78,9 @@ export default function ProgressModal({ show, task, onClose, onSave }) {
                   key={preset}
                   type="button"
                   className={`btn btn-sm ${
-                    Number(addMinutes) === preset ? 'btn-teal' : 'btn-outline-theme'
+                    Number(addMinutes) === preset
+                      ? 'btn-accent'
+                      : 'btn-outline-theme'
                   }`}
                   onClick={() => setAddMinutes(preset)}
                 >
@@ -99,13 +101,17 @@ export default function ProgressModal({ show, task, onClose, onSave }) {
           <div className="modal-footer">
             <button
               type="button"
-              className="btn btn-outline-theme"
+              className="btn btn-outline-theme btn-sm"
               onClick={onClose}
               disabled={isSubmitting}
             >
               Cancel
             </button>
-            <button type="submit" className="btn btn-teal" disabled={isSubmitting}>
+            <button
+              type="submit"
+              className="btn btn-accent btn-sm"
+              disabled={isSubmitting}
+            >
               {isSubmitting ? 'Saving...' : 'Save Progress'}
             </button>
           </div>

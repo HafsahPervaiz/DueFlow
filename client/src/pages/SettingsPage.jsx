@@ -100,20 +100,15 @@ export default function SettingsPage({
 
   return (
     <div className="d-flex flex-column gap-4">
-      <div>
-        <h4 className="fw-bold mb-1">Availability &amp; Settings</h4>
-        <p className="text-muted-theme small mb-0">
-          Configure realistic daily productive hours, unavailable days, and preferences.
-        </p>
-      </div>
-
       <form onSubmit={handleSubmit} className="d-flex flex-column gap-4">
-        {/* Profile & Theme */}
+        {/* Profile & Appearance */}
         <div className="surface-card">
-          <h6 className="fw-bold mb-3">Profile &amp; Appearance</h6>
+          <h6 className="fw-semibold mb-3">Profile &amp; Appearance</h6>
           <div className="row g-3 align-items-end">
             <div className="col-md-6">
-              <label className="form-label small fw-semibold">Display Name</label>
+              <label className="form-label small fw-medium mb-1">
+                Display Name
+              </label>
               <input
                 type="text"
                 className="form-control"
@@ -124,8 +119,8 @@ export default function SettingsPage({
               />
             </div>
             <div className="col-md-6">
-              <label className="form-label small fw-semibold d-block">
-                Theme Preference
+              <label className="form-label small fw-medium d-block mb-1">
+                Theme
               </label>
               <button
                 type="button"
@@ -134,10 +129,10 @@ export default function SettingsPage({
               >
                 <i
                   className={`bi ${
-                    theme === 'dark' ? 'bi-sun' : 'bi-moon-stars'
+                    theme === 'dark' ? 'bi-sun' : 'bi-moon'
                   } me-2`}
                 />
-                {theme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}
+                {theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
               </button>
             </div>
           </div>
@@ -145,9 +140,11 @@ export default function SettingsPage({
 
         {/* Weekly Availability */}
         <div className="surface-card">
-          <h6 className="fw-bold mb-1">Weekly Productive Availability</h6>
-          <p className="text-muted-theme small mb-3">
-            Set your realistic productive hours and active time window for each weekday.
+          <h6 className="fw-semibold mb-1">Weekly Availability</h6>
+          <p className="text-secondary-theme small mb-3">
+            <strong>Active window (From – To)</strong> sets when you are available
+            for same-day deadlines, while <strong>Productive hrs/day</strong> caps
+            your realistic daily workload within that window.
           </p>
 
           <div className="d-flex flex-column gap-2">
@@ -163,9 +160,9 @@ export default function SettingsPage({
               return (
                 <div
                   key={key}
-                  className="subtle-panel p-2 px-3 row g-2 align-items-center mx-0"
+                  className="subtle-panel p-3 row g-3 align-items-center mx-0"
                 >
-                  <div className="col-md-3">
+                  <div className="col-12 col-lg-3">
                     <div className="form-check form-switch mb-0">
                       <input
                         className="form-check-input"
@@ -177,7 +174,7 @@ export default function SettingsPage({
                         id={`avail-${key}`}
                       />
                       <label
-                        className="form-check-label fw-semibold small"
+                        className="form-check-label fw-medium small"
                         htmlFor={`avail-${key}`}
                       >
                         {label}
@@ -185,7 +182,7 @@ export default function SettingsPage({
                     </div>
                   </div>
 
-                  <div className="col-6 col-md-3">
+                  <div className="col-sm-6 col-lg-3">
                     <div className="input-group input-group-sm">
                       <span className="input-group-text">From</span>
                       <input
@@ -200,7 +197,7 @@ export default function SettingsPage({
                     </div>
                   </div>
 
-                  <div className="col-6 col-md-3">
+                  <div className="col-sm-6 col-lg-3">
                     <div className="input-group input-group-sm">
                       <span className="input-group-text">To</span>
                       <input
@@ -215,7 +212,7 @@ export default function SettingsPage({
                     </div>
                   </div>
 
-                  <div className="col-md-3">
+                  <div className="col-12 col-lg-3">
                     <div className="input-group input-group-sm">
                       <input
                         type="number"
@@ -244,14 +241,16 @@ export default function SettingsPage({
 
         {/* Date Overrides */}
         <div className="surface-card">
-          <h6 className="fw-bold mb-1">Date-Specific Adjustments (Optional)</h6>
-          <p className="text-muted-theme small mb-3">
-            Mark a specific date as unavailable (e.g., exam day or travel) or adjust hours.
+          <h6 className="fw-semibold mb-1">Date-Specific Adjustments</h6>
+          <p className="text-secondary-theme small mb-3">
+            Override a specific date (for example, an exam day or holiday).
           </p>
 
           <div className="row g-2 align-items-end mb-3">
-            <div className="col-md-3">
-              <label className="form-label small text-muted-theme mb-1">Date</label>
+            <div className="col-sm-6 col-md-3">
+              <label className="form-label small text-secondary-theme mb-1">
+                Date
+              </label>
               <input
                 type="date"
                 className="form-control form-control-sm"
@@ -259,8 +258,10 @@ export default function SettingsPage({
                 onChange={(e) => setNewOverrideDate(e.target.value)}
               />
             </div>
-            <div className="col-md-2">
-              <label className="form-label small text-muted-theme mb-1">Status</label>
+            <div className="col-sm-6 col-md-2">
+              <label className="form-label small text-secondary-theme mb-1">
+                Status
+              </label>
               <select
                 className="form-select form-select-sm"
                 value={newOverrideAvailable ? 'yes' : 'no'}
@@ -270,8 +271,10 @@ export default function SettingsPage({
                 <option value="no">Unavailable</option>
               </select>
             </div>
-            <div className="col-md-2">
-              <label className="form-label small text-muted-theme mb-1">Hours</label>
+            <div className="col-sm-6 col-md-2">
+              <label className="form-label small text-secondary-theme mb-1">
+                Hours
+              </label>
               <input
                 type="number"
                 min="0"
@@ -283,8 +286,10 @@ export default function SettingsPage({
                 onChange={(e) => setNewOverrideHours(Number(e.target.value))}
               />
             </div>
-            <div className="col-md-3">
-              <label className="form-label small text-muted-theme mb-1">Note</label>
+            <div className="col-sm-6 col-md-3">
+              <label className="form-label small text-secondary-theme mb-1">
+                Note
+              </label>
               <input
                 type="text"
                 className="form-control form-control-sm"
@@ -293,7 +298,7 @@ export default function SettingsPage({
                 onChange={(e) => setNewOverrideNote(e.target.value)}
               />
             </div>
-            <div className="col-md-2">
+            <div className="col-12 col-md-2">
               <button
                 type="button"
                 className="btn btn-outline-theme btn-sm w-100"
@@ -320,7 +325,7 @@ export default function SettingsPage({
                   </div>
                   <button
                     type="button"
-                    className="btn btn-sm text-danger p-0"
+                    className="btn btn-ghost-theme btn-sm text-status-danger p-0 px-1"
                     onClick={() => handleRemoveOverride(ov.date)}
                   >
                     <i className="bi bi-x-circle" />
@@ -332,8 +337,8 @@ export default function SettingsPage({
         </div>
 
         <div className="d-flex justify-content-end">
-          <button type="submit" className="btn btn-teal px-4" disabled={isSaving}>
-            {isSaving ? 'Saving...' : 'Save Availability & Settings'}
+          <button type="submit" className="btn btn-accent px-4" disabled={isSaving}>
+            {isSaving ? 'Saving...' : 'Save Settings'}
           </button>
         </div>
       </form>
@@ -342,10 +347,10 @@ export default function SettingsPage({
       <div className="surface-card">
         <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
           <div>
-            <h6 className="fw-bold mb-1">Demonstration Sample Data</h6>
-            <p className="text-muted-theme small mb-0">
-              Load realistic student &amp; internship tasks with relative deadlines to
-              demonstrate conflict detection and workload planning.
+            <h6 className="fw-semibold mb-1">Sample Demonstration Tasks</h6>
+            <p className="text-secondary-theme small mb-0">
+              Load realistic tasks with relative deadlines to explore conflict
+              detection and workload distribution.
             </p>
           </div>
           <button
@@ -353,7 +358,6 @@ export default function SettingsPage({
             className="btn btn-outline-theme btn-sm"
             onClick={() => setShowSampleConfirm(true)}
           >
-            <i className="bi bi-database-add me-1" />
             Load Sample Tasks
           </button>
         </div>
@@ -361,8 +365,8 @@ export default function SettingsPage({
 
       <ConfirmModal
         show={showSampleConfirm}
-        title="Load Sample Demonstration Data?"
-        message="This will replace your current tasks with a curated set of sample tasks using relative dates. Your availability settings will be preserved."
+        title="Load Sample Tasks?"
+        message="This will replace your current tasks with a curated set of sample tasks. Your availability settings will stay intact."
         confirmLabel="Load Sample Data"
         confirmVariant="primary"
         isBusy={isSeeding}

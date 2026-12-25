@@ -1,8 +1,8 @@
-# Cadence — Deadline Conflict Avoidance Planner
+# DueFlow — Deadline & Workload Planner
 
-**Cadence** is a MERN stack personal workload and deadline planning web application built for students, interns, and working professionals who juggle overlapping assignments, exams, assessments, and personal commitments.
+**DueFlow** is a MERN stack personal workload and deadline planning web application built for students, interns, and working professionals who juggle overlapping assignments, exams, assessments, and personal commitments.
 
-Instead of acting as a passive to-do list, Cadence compares your **remaining task effort** against your **realistic daily productive availability** before each deadline, detects time shortages in advance, suggests a flexible day-by-day plan, and helps you use spare time slots effectively.
+Instead of acting as a passive to-do list, DueFlow compares your **remaining task effort** against your **realistic daily productive availability** before each deadline, detects time shortages in advance, suggests a flexible day-by-day plan, and helps you use spare time slots effectively.
 
 ---
 
@@ -12,7 +12,7 @@ Conventional task managers record deadlines and checklists, but leave users to f
 
 ## Proposed Solution
 
-Cadence uses transparent, rule-based JavaScript calculations on the backend to:
+DueFlow uses transparent, rule-based JavaScript calculations on the backend to:
 - Evaluate cumulative workload against productive time available **before each deadline**.
 - Classify tasks as **Safe**, **Tight**, **At Risk**, or **Overdue** with plain-language explanations.
 - Distribute remaining work into realistic daily capacity without rigid hour-by-hour timetables.
@@ -176,7 +176,7 @@ Open `http://localhost:5173` in your browser.
 
 ### Optional Sample Data
 
-You can load demonstration tasks from **Availability & Settings -> Load Sample Tasks** in the UI, or via CLI in `server/`:
+You can load demonstration tasks from **Settings -> Load Sample Tasks** in the UI, or via CLI in `server/`:
 ```bash
 npm run seed
 ```

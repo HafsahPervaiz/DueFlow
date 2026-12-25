@@ -1,6 +1,6 @@
-# Project Guide — Understanding Cadence
+# Project Guide — Understanding DueFlow
 
-This guide explains how **Cadence** works in practical, plain language so you can navigate, modify, and explain every part of the codebase during your technical interview.
+This guide explains how **DueFlow** works in practical, plain language so you can navigate, modify, and explain every part of the codebase during your technical interview.
 
 ---
 

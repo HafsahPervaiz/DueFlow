@@ -1,25 +1,35 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { formatDuration } from '../utils/formatters';
 import EmptyState from '../components/EmptyState';
+import ConfirmModal from '../components/ConfirmModal';
 
 export default function FocusModePage({
   tasks,
   onRecordProgress,
   onOpenNewTask,
 }) {
+  const [searchParams] = useSearchParams();
   const activeTasks = (tasks || []).filter((t) => t.status !== 'Completed');
+
   const [selectedTaskId, setSelectedTaskId] = useState('');
   const [presetMinutes, setPresetMinutes] = useState(25);
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [isRunning, setIsRunning] = useState(false);
+  const [showConfirmLog, setShowConfirmLog] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
+    const requestedId = searchParams.get('taskId');
+    if (requestedId && activeTasks.some((t) => t._id === requestedId)) {
+      setSelectedTaskId(requestedId);
+      return;
+    }
     if (!selectedTaskId && activeTasks.length > 0) {
       setSelectedTaskId(activeTasks[0]._id);
     }
-  }, [activeTasks, selectedTaskId]);
+  }, [searchParams, activeTasks, selectedTaskId]);
 
   useEffect(() => {
     if (!isRunning) return undefined;
@@ -50,55 +60,52 @@ export default function FocusModePage({
     setElapsedSeconds(0);
   }
 
-  async function handleLogElapsed() {
+  async function handleConfirmFinish() {
     if (!selectedTaskId || elapsedSeconds < 60) return;
     const minsToLog = Math.max(1, Math.round(elapsedSeconds / 60));
     setIsSaving(true);
     try {
       await onRecordProgress(selectedTaskId, minsToLog);
+      setShowConfirmLog(false);
       handleReset();
     } finally {
       setIsSaving(false);
     }
   }
 
+  const selectedTask = activeTasks.find((t) => t._id === selectedTaskId);
+  const remainingForTask = selectedTask
+    ? Math.max(
+        0,
+        selectedTask.estimatedMinutes - (selectedTask.completedMinutes || 0)
+      )
+    : 0;
+
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const ss = String(secondsLeft % 60).padStart(2, '0');
-  const elapsedMins = Math.floor(elapsedSeconds / 60);
+  const elapsedMins = Math.max(1, Math.round(elapsedSeconds / 60));
 
   if (activeTasks.length === 0) {
     return (
-      <div className="d-flex flex-column gap-4">
-        <div>
-          <h4 className="fw-bold mb-1">Focus Mode</h4>
-          <p className="text-muted-theme small mb-0">
-            Track focused work sessions and log progress directly to your tasks.
-          </p>
-        </div>
-        <div className="surface-card">
-          <EmptyState
-            title="No active tasks to focus on"
-            description="Create a pending task first, then start a 25-minute or 50-minute focus session."
-            actionLabel="Create Task"
-            onAction={onOpenNewTask}
-          />
-        </div>
+      <div className="surface-card mx-auto" style={{ maxWidth: '520px' }}>
+        <EmptyState
+          icon="bi-stopwatch"
+          title="No active tasks for focus"
+          description="Create an active task first, then start a distraction-free focus session."
+          actionLabel="Create Task"
+          onAction={onOpenNewTask}
+        />
       </div>
     );
   }
 
   return (
-    <div className="d-flex flex-column gap-4">
-      <div>
-        <h4 className="fw-bold mb-1">Focus Mode</h4>
-        <p className="text-muted-theme small mb-0">
-          Run a distraction-free timer and save elapsed minutes to your selected task.
-        </p>
-      </div>
-
-      <div className="surface-card mx-auto w-100" style={{ maxWidth: '580px' }}>
-        <div className="mb-3">
-          <label className="form-label small fw-semibold">Select Active Task</label>
+    <div className="mx-auto w-100" style={{ maxWidth: '560px' }}>
+      <div className="surface-card d-flex flex-column gap-4">
+        <div>
+          <label className="form-label small text-secondary-theme mb-1">
+            Focusing On
+          </label>
           <select
             className="form-select"
             value={selectedTaskId}
@@ -117,33 +124,43 @@ export default function FocusModePage({
               );
             })}
           </select>
+          {selectedTask && (
+            <div className="small text-muted-theme mt-1">
+              {selectedTask.category} • {formatDuration(remainingForTask)}{' '}
+              remaining
+            </div>
+          )}
         </div>
 
-        <div className="d-flex justify-content-center gap-2 mb-4">
+        <div className="d-flex justify-content-center gap-2">
           {[25, 50].map((mins) => (
             <button
               key={mins}
               type="button"
               className={`btn btn-sm ${
-                presetMinutes === mins ? 'btn-teal' : 'btn-outline-theme'
+                presetMinutes === mins ? 'btn-accent' : 'btn-outline-theme'
               }`}
               onClick={() => selectPreset(mins)}
               disabled={isRunning}
             >
-              {mins} Minutes
+              {mins} min
             </button>
           ))}
         </div>
 
-        <div className="text-center py-4 subtle-panel mb-4">
+        <div className="text-center py-4 subtle-panel">
           <div
-            className="fw-bold"
-            style={{ fontSize: '3.5rem', letterSpacing: '0.04em' }}
+            className="fw-semibold"
+            style={{
+              fontSize: '3.25rem',
+              letterSpacing: '0.04em',
+              fontVariantNumeric: 'tabular-nums',
+            }}
           >
             {mm}:{ss}
           </div>
-          <div className="small text-muted-theme mt-1">
-            Elapsed this session: {elapsedMins}m {elapsedSeconds % 60}s
+          <div className="small text-secondary-theme mt-1">
+            Elapsed: {Math.floor(elapsedSeconds / 60)}m {elapsedSeconds % 60}s
           </div>
         </div>
 
@@ -151,12 +168,12 @@ export default function FocusModePage({
           {!isRunning ? (
             <button
               type="button"
-              className="btn btn-teal px-4"
+              className="btn btn-accent px-4"
               onClick={() => setIsRunning(true)}
               disabled={secondsLeft === 0}
             >
               <i className="bi bi-play-fill me-1" />
-              {elapsedSeconds > 0 ? 'Resume' : 'Start Session'}
+              {elapsedSeconds > 0 ? 'Resume' : 'Start'}
             </button>
           ) : (
             <button
@@ -180,16 +197,29 @@ export default function FocusModePage({
           <button
             type="button"
             className="btn btn-outline-theme"
-            onClick={handleLogElapsed}
-            disabled={elapsedSeconds < 60 || isSaving}
+            onClick={() => {
+              setIsRunning(false);
+              setShowConfirmLog(true);
+            }}
+            disabled={elapsedSeconds < 60}
           >
-            <i className="bi bi-check2-circle me-1" />
-            {isSaving
-              ? 'Saving...'
-              : `Stop & Log (${elapsedMins}m)`}
+            Finish &amp; Log
           </button>
         </div>
       </div>
+
+      <ConfirmModal
+        show={showConfirmLog}
+        title="Record Focus Effort?"
+        message={`Log ${elapsedMins} minute${
+          elapsedMins === 1 ? '' : 's'
+        } of completed work to "${selectedTask?.title}"?`}
+        confirmLabel="Record Progress"
+        confirmVariant="primary"
+        isBusy={isSaving}
+        onConfirm={handleConfirmFinish}
+        onCancel={() => setShowConfirmLog(false)}
+      />
     </div>
   );
 }

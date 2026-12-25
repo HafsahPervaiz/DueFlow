@@ -1,6 +1,6 @@
 # AI-Assisted Development & Code0 Usage Log
 
-This document transparently tracks AI tools used during the development of **Cadence — Deadline Conflict Avoidance Planner**, separating completed assistance from pending **Code0** VS Code review activities.
+This document transparently tracks AI tools used during the development of **DueFlow — Deadline & Workload Planner**, separating completed assistance from pending **Code0** VS Code review activities.
 
 ---
 

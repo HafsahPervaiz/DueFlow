@@ -1,15 +1,20 @@
 import React, { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../services/api';
 import {
   formatDateTime,
   formatDuration,
-  getRiskBadgeClass,
   toLocalDateKey,
 } from '../utils/formatters';
 
 const TIME_PRESETS = [15, 30, 45, 60, 120];
 
-export default function WeeklyPlannerPage({ tasks, planner }) {
+export default function WeeklyPlannerPage({
+  tasks,
+  planner,
+  onEditTask,
+}) {
+  const navigate = useNavigate();
   const [weekOffset, setWeekOffset] = useState(0);
   const [selectedMinutes, setSelectedMinutes] = useState(30);
   const [customMinutes, setCustomMinutes] = useState('30');
@@ -18,11 +23,14 @@ export default function WeeklyPlannerPage({ tasks, planner }) {
   const [finderError, setFinderError] = useState('');
 
   const todayKey = toLocalDateKey(new Date());
+  const taskMap = useMemo(
+    () => new Map((tasks || []).map((t) => [t._id, t])),
+    [tasks]
+  );
 
   const weekDays = useMemo(() => {
     const start = new Date();
     start.setHours(0, 0, 0, 0);
-    // Start week on Monday
     const dayOfWeek = start.getDay();
     const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
     start.setDate(start.getDate() + diffToMonday + weekOffset * 7);
@@ -56,7 +64,10 @@ export default function WeeklyPlannerPage({ tasks, planner }) {
   const weekRangeLabel = useMemo(() => {
     if (weekDays.length === 0) return '';
     const opts = { month: 'short', day: 'numeric' };
-    return `${weekDays[0].date.toLocaleDateString('en-IN', opts)} – ${weekDays[6].date.toLocaleDateString('en-IN', opts)}`;
+    return `${weekDays[0].date.toLocaleDateString(
+      'en-IN',
+      opts
+    )} – ${weekDays[6].date.toLocaleDateString('en-IN', opts)}`;
   }, [weekDays]);
 
   async function runTimeFinder(mins) {
@@ -80,50 +91,47 @@ export default function WeeklyPlannerPage({ tasks, planner }) {
 
   return (
     <div className="d-flex flex-column gap-4">
-      <div className="d-flex flex-wrap align-items-center justify-content-between gap-3">
-        <div>
-          <h4 className="fw-bold mb-1">Weekly Planner &amp; Time Finder</h4>
-          <p className="text-muted-theme small mb-0">
-            Review suggested daily workload and find tasks that fit spare time slots.
-          </p>
-        </div>
-
-        <div className="d-flex align-items-center gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-theme btn-sm"
-            onClick={() => setWeekOffset((w) => w - 1)}
-          >
-            <i className="bi bi-chevron-left" /> Prev
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline-theme btn-sm"
-            onClick={() => setWeekOffset(0)}
-            disabled={weekOffset === 0}
-          >
-            Current Week
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline-theme btn-sm"
-            onClick={() => setWeekOffset((w) => w + 1)}
-          >
-            Next <i className="bi bi-chevron-right" />
-          </button>
-        </div>
-      </div>
-
-      {/* Week Grid */}
+      {/* Week Header & Navigation */}
       <div className="surface-card">
-        <div className="d-flex align-items-center justify-content-between mb-3">
-          <h6 className="fw-bold mb-0">{weekRangeLabel}</h6>
-          <span className="small text-muted-theme">
-            Suggested allocations respect deadlines and daily capacity
-          </span>
+        <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+          <div>
+            <h6 className="fw-semibold mb-0">{weekRangeLabel}</h6>
+            <div className="small text-secondary-theme">
+              Daily suggested workload within your available hours
+            </div>
+          </div>
+
+          <div className="btn-group btn-group-sm" role="group" aria-label="Week navigation">
+            <button
+              type="button"
+              className="btn btn-outline-theme"
+              onClick={() => setWeekOffset((w) => w - 1)}
+            >
+              <i className="bi bi-chevron-left me-1" />
+              Prev
+            </button>
+            <button
+              type="button"
+              className={`btn ${
+                weekOffset === 0 ? 'btn-accent' : 'btn-outline-theme'
+              }`}
+              onClick={() => setWeekOffset(0)}
+            >
+              This Week
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline-theme"
+              onClick={() => setWeekOffset((w) => w + 1)}
+            >
+              Next
+              <i className="bi bi-chevron-right ms-1" />
+            </button>
+          </div>
         </div>
 
-        <div className="row g-3">
+        {/* Responsive 7-day calendar layout */}
+        <div className="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3">
           {weekDays.map((day) => {
             const cap = day.slot?.capacityMinutes || 0;
             const alloc = day.slot?.allocatedMinutes || 0;
@@ -134,96 +142,102 @@ export default function WeeklyPlannerPage({ tasks, planner }) {
               !day.isPast;
 
             return (
-              <div key={day.dateKey} className="col-md-6 col-xl-4">
+              <div key={day.dateKey} className="col">
                 <div
                   className="subtle-panel p-3 h-100 d-flex flex-column gap-2"
-                  style={
-                    day.isToday
-                      ? {
-                          borderColor: 'var(--accent-primary)',
-                          borderWidth: '2px',
-                        }
-                      : undefined
-                  }
+                  style={{
+                    opacity: day.isPast ? 0.65 : 1,
+                    borderColor: day.isToday
+                      ? 'var(--accent-primary)'
+                      : isOverloaded
+                      ? 'var(--status-danger)'
+                      : 'var(--border-color)',
+                    borderWidth: day.isToday ? '2px' : '1px',
+                  }}
                 >
-                  <div className="d-flex align-items-center justify-content-between">
-                    <div>
-                      <span className="fw-bold small">
+                  <div className="d-flex align-items-center justify-content-between gap-1">
+                    <div className="d-flex align-items-center gap-2">
+                      <span className="fw-semibold small">
                         {day.date.toLocaleDateString('en-IN', {
                           weekday: 'short',
-                          month: 'short',
                           day: 'numeric',
+                          month: 'short',
                         })}
                       </span>
-                      {day.isToday && (
-                        <span className="pill-soft ms-2">Today</span>
-                      )}
+                      {day.isToday && <span className="accent-pill">Today</span>}
                     </div>
-                    {day.slot ? (
-                      <span className="small text-muted-theme">
-                        {formatDuration(alloc)} / {formatDuration(cap)}
-                      </span>
-                    ) : (
-                      <span className="small text-muted-theme">
-                        {day.isPast ? 'Past' : 'Beyond 21d horizon'}
-                      </span>
-                    )}
+                    <span className="small text-secondary-theme">
+                      {day.slot
+                        ? `${formatDuration(alloc)} / ${formatDuration(cap)}`
+                        : day.isPast
+                        ? 'Past'
+                        : '—'}
+                    </span>
                   </div>
 
                   {day.slot && (
-                    <div className="progress" style={{ height: '5px' }}>
+                    <div className="progress" style={{ height: '4px' }}>
                       <div
                         className="progress-bar"
                         style={{
                           width: `${Math.min(100, util)}%`,
                           backgroundColor:
-                            util >= 95 ? '#d97706' : 'var(--accent-primary)',
+                            util >= 95
+                              ? 'var(--status-warning)'
+                              : 'var(--accent-primary)',
                         }}
                       />
                     </div>
                   )}
 
                   {isOverloaded && (
-                    <div className="small text-danger fw-medium">
+                    <div className="small text-status-danger fw-medium">
                       <i className="bi bi-exclamation-circle me-1" />
                       Deadline on unavailable day
                     </div>
                   )}
 
-                  {/* Allocations */}
                   {day.slot?.allocations?.length > 0 && (
                     <div className="d-flex flex-column gap-1 mt-1">
-                      <div className="text-muted-theme" style={{ fontSize: '0.72rem' }}>
-                        SUGGESTED WORK
-                      </div>
-                      {day.slot.allocations.map((a, idx) => (
-                        <div
-                          key={`${a.taskId}-${idx}`}
-                          className="d-flex align-items-center justify-content-between small p-1 px-2 rounded"
-                          style={{ backgroundColor: 'var(--bg-surface)' }}
-                        >
-                          <span className="text-truncate me-2">{a.title}</span>
-                          <span className="pill-blue flex-shrink-0">
-                            {formatDuration(a.allocatedMinutes)}
-                          </span>
-                        </div>
-                      ))}
+                      {day.slot.allocations.map((a, idx) => {
+                        const fullTask = taskMap.get(a.taskId);
+                        return (
+                          <button
+                            key={`${a.taskId}-${idx}`}
+                            type="button"
+                            onClick={() => fullTask && onEditTask(fullTask)}
+                            className="btn btn-link text-decoration-none p-1 px-2 rounded d-flex align-items-center justify-content-between small text-start"
+                            style={{
+                              backgroundColor: 'var(--bg-surface)',
+                              color: 'var(--text-primary)',
+                              border: '1px solid var(--border-color)',
+                            }}
+                          >
+                            <span className="text-truncate me-2">{a.title}</span>
+                            <span className="text-accent fw-semibold flex-shrink-0">
+                              {formatDuration(a.allocatedMinutes)}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
 
-                  {/* Deadlines */}
                   {day.deadlines.length > 0 && (
-                    <div className="d-flex flex-column gap-1 mt-auto pt-2">
-                      <div className="text-muted-theme" style={{ fontSize: '0.72rem' }}>
-                        DEADLINES
+                    <div className="d-flex flex-column gap-1 mt-auto pt-2 border-top" style={{ borderColor: 'var(--border-color)' }}>
+                      <div
+                        className="text-muted-theme fw-semibold"
+                        style={{ fontSize: '0.7rem' }}
+                      >
+                        DUE
                       </div>
                       {day.deadlines.map((dl) => (
                         <div
                           key={dl._id}
-                          className="d-flex align-items-center justify-content-between small"
+                          className="d-flex align-items-center justify-content-between small gap-1"
                         >
                           <span
-                            className={`text-truncate me-2 ${
+                            className={`text-truncate ${
                               dl.status === 'Completed'
                                 ? 'text-decoration-line-through text-muted-theme'
                                 : 'fw-medium'
@@ -231,13 +245,7 @@ export default function WeeklyPlannerPage({ tasks, planner }) {
                           >
                             {dl.title}
                           </span>
-                          <span
-                            className={
-                              dl.status === 'Completed'
-                                ? 'risk-badge risk-safe'
-                                : 'badge text-bg-secondary'
-                            }
-                          >
+                          <span className="meta-pill flex-shrink-0">
                             {dl.status === 'Completed' ? 'Done' : dl.deadlineType}
                           </span>
                         </div>
@@ -252,55 +260,52 @@ export default function WeeklyPlannerPage({ tasks, planner }) {
       </div>
 
       {/* Available Time Finder */}
-      <div className="surface-card">
-        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-          <div>
-            <h6 className="fw-bold mb-1">
-              <i className="bi bi-lightning-charge me-2 text-warning" />
-              Available Time Finder
-            </h6>
-            <p className="text-muted-theme small mb-0">
-              Have spare time between classes or meetings? Find tasks you can finish right now.
-            </p>
-          </div>
+      <div id="time-finder" className="surface-card">
+        <div className="mb-3">
+          <h6 className="fw-semibold mb-1">Available Time Finder</h6>
+          <p className="text-secondary-theme small mb-0">
+            Select how much spare time you have to see which pending tasks fit.
+          </p>
         </div>
 
         <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
-          {TIME_PRESETS.map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              className={`btn btn-sm ${
-                selectedMinutes === preset && finderResult
-                  ? 'btn-teal'
-                  : 'btn-outline-theme'
-              }`}
-              onClick={() => {
-                setCustomMinutes(String(preset));
-                runTimeFinder(preset);
-              }}
-            >
-              {formatDuration(preset)}
-            </button>
-          ))}
+          {TIME_PRESETS.map((preset) => {
+            const isActive = selectedMinutes === preset && finderResult !== null;
+            return (
+              <button
+                key={preset}
+                type="button"
+                className={`btn btn-sm ${
+                  isActive ? 'btn-accent' : 'btn-outline-theme'
+                }`}
+                onClick={() => {
+                  setCustomMinutes(String(preset));
+                  runTimeFinder(preset);
+                }}
+              >
+                {formatDuration(preset)}
+              </button>
+            );
+          })}
 
-          <div className="input-group input-group-sm" style={{ maxWidth: '210px' }}>
+          <div className="input-group input-group-sm" style={{ maxWidth: '240px' }}>
             <input
               type="number"
               min="5"
               max="1440"
               className="form-control"
+              aria-label="Custom minutes"
               value={customMinutes}
               onChange={(e) => setCustomMinutes(e.target.value)}
-              placeholder="Custom min"
             />
+            <span className="input-group-text">Minutes</span>
             <button
               type="button"
-              className="btn btn-teal"
+              className="btn btn-accent"
               onClick={() => runTimeFinder(customMinutes)}
               disabled={finderLoading}
             >
-              {finderLoading ? 'Finding...' : 'Find Tasks'}
+              {finderLoading ? 'Finding...' : 'Find'}
             </button>
           </div>
         </div>
@@ -311,59 +316,94 @@ export default function WeeklyPlannerPage({ tasks, planner }) {
 
         {finderResult && (
           <div className="subtle-panel p-3">
-            <div className="fw-semibold small mb-2">{finderResult.message}</div>
+            <div className="fw-medium small mb-2">{finderResult.message}</div>
 
             {finderResult.matchingTasks.length > 0 && (
               <div className="d-flex flex-column gap-2">
-                {finderResult.matchingTasks.map((t) => (
-                  <div
-                    key={t.taskId}
-                    className="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 px-3 rounded"
-                    style={{ backgroundColor: 'var(--bg-surface)' }}
-                  >
-                    <div>
-                      <div className="fw-semibold small">{t.title}</div>
-                      <div className="text-muted-theme" style={{ fontSize: '0.78rem' }}>
-                        Due {formatDateTime(t.deadline)} • {t.priority} priority •{' '}
-                        {t.category}
+                {finderResult.matchingTasks.map((t) => {
+                  const fullTask = taskMap.get(t.taskId);
+                  return (
+                    <div
+                      key={t.taskId}
+                      className="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 px-3 rounded"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        border: '1px solid var(--border-color)',
+                      }}
+                    >
+                      <div>
+                        <div className="fw-medium small">{t.title}</div>
+                        <div className="text-muted-theme small">
+                          Due {formatDateTime(t.deadline)} • {t.priority} priority •{' '}
+                          {formatDuration(t.remainingMinutes)} needed
+                        </div>
+                      </div>
+                      <div className="d-flex align-items-center gap-2">
+                        {fullTask && (
+                          <button
+                            type="button"
+                            className="btn btn-outline-theme btn-sm"
+                            onClick={() => onEditTask(fullTask)}
+                          >
+                            Open
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-accent btn-sm"
+                          onClick={() => navigate(`/focus?taskId=${t.taskId}`)}
+                        >
+                          Focus
+                        </button>
                       </div>
                     </div>
-                    <div className="d-flex align-items-center gap-2">
-                      {t.isOverdue && (
-                        <span className={getRiskBadgeClass('Overdue')}>Overdue</span>
-                      )}
-                      <span className="pill-soft">
-                        {formatDuration(t.remainingMinutes)} needed
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
             {finderResult.matchingTasks.length === 0 &&
               finderResult.partialSuggestions.length > 0 && (
                 <div className="d-flex flex-column gap-2 mt-2">
-                  <div className="small text-muted-theme">
-                    Suggested partial-progress options:
-                  </div>
-                  {finderResult.partialSuggestions.map((t) => (
-                    <div
-                      key={t.taskId}
-                      className="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 px-3 rounded"
-                      style={{ backgroundColor: 'var(--bg-surface)' }}
-                    >
-                      <div>
-                        <div className="fw-semibold small">{t.title}</div>
-                        <div className="text-muted-theme" style={{ fontSize: '0.78rem' }}>
-                          Due {formatDateTime(t.deadline)} • {formatDuration(t.remainingMinutes)} total left
+                  {finderResult.partialSuggestions.map((t) => {
+                    const fullTask = taskMap.get(t.taskId);
+                    return (
+                      <div
+                        key={t.taskId}
+                        className="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 px-3 rounded"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          border: '1px solid var(--border-color)',
+                        }}
+                      >
+                        <div>
+                          <div className="fw-medium small">{t.title}</div>
+                          <div className="text-muted-theme small">
+                            Due {formatDateTime(t.deadline)} •{' '}
+                            {formatDuration(t.remainingMinutes)} total left
+                          </div>
+                        </div>
+                        <div className="d-flex align-items-center gap-2">
+                          {fullTask && (
+                            <button
+                              type="button"
+                              className="btn btn-outline-theme btn-sm"
+                              onClick={() => onEditTask(fullTask)}
+                            >
+                              Open
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-accent btn-sm"
+                            onClick={() => navigate(`/focus?taskId=${t.taskId}`)}
+                          >
+                            Focus {formatDuration(finderResult.availableMinutes)}
+                          </button>
                         </div>
                       </div>
-                      <span className="pill-blue">
-                        Make {formatDuration(finderResult.availableMinutes)} progress
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
           </div>

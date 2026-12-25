@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { api } from './services/api';
 import Sidebar from './components/Sidebar';
 import ToastBanner from './components/ToastBanner';
@@ -13,9 +13,21 @@ import InsightsPage from './pages/InsightsPage';
 import FocusModePage from './pages/FocusModePage';
 import SettingsPage from './pages/SettingsPage';
 
-export default function App() {
+const PAGE_TITLES = {
+  '/': 'Dashboard',
+  '/tasks': 'Tasks',
+  '/planner': 'Weekly Planner',
+  '/focus': 'Focus Mode',
+  '/insights': 'Insights',
+  '/settings': 'Settings',
+};
+
+function AppLayout() {
+  const location = useLocation();
+  const pageTitle = PAGE_TITLES[location.pathname] || 'DueFlow';
+
   const [theme, setTheme] = useState(
-    () => localStorage.getItem('cadence_theme') || 'light'
+    () => localStorage.getItem('dueflow_theme') || localStorage.getItem('cadence_theme') || 'light'
   );
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
@@ -35,7 +47,7 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('cadence_theme', theme);
+    localStorage.setItem('dueflow_theme', theme);
   }, [theme]);
 
   const showToast = useCallback((message, type = 'success') => {
@@ -59,8 +71,7 @@ export default function App() {
       setPlanner(plannerRes.data || null);
     } catch (err) {
       setBackendError(
-        err.message ||
-          'Unable to connect to the backend server or MongoDB database.'
+        err.message || 'Unable to connect to the DueFlow backend server.'
       );
     } finally {
       setLoading(false);
@@ -94,10 +105,10 @@ export default function App() {
   async function handleSaveTask(payload) {
     if (editingTask) {
       await api.updateTask(editingTask._id, payload);
-      showToast('Task updated and workload recalculated.');
+      showToast('Task updated.');
     } else {
       await api.createTask(payload);
-      showToast('Task created and workload recalculated.');
+      showToast('Task created.');
     }
     await refreshPlanAndTasks();
   }
@@ -141,7 +152,7 @@ export default function App() {
 
   async function handleRecordProgress(taskId, addMinutes) {
     await api.recordTaskProgress(taskId, { addMinutes });
-    showToast('Progress recorded and workload recalculated.');
+    showToast('Progress recorded.');
     await refreshPlanAndTasks();
   }
 
@@ -151,7 +162,7 @@ export default function App() {
       setSettings(res.data);
       const plannerRes = await api.getPlannerOverview(21);
       setPlanner(plannerRes.data);
-      showToast('Availability settings saved and plan updated.');
+      showToast('Settings saved.');
     } catch (err) {
       showToast(err.message || 'Could not save settings.', 'error');
       throw err;
@@ -169,167 +180,175 @@ export default function App() {
   }
 
   return (
-    <BrowserRouter>
-      <div className="app-shell">
-        <Sidebar
-          mobileOpen={mobileNavOpen}
-          onCloseMobile={() => setMobileNavOpen((o) => !o)}
-        />
+    <div className="app-shell">
+      <Sidebar
+        displayName={settings?.displayName}
+        mobileOpen={mobileNavOpen}
+        onToggleMobile={() => setMobileNavOpen((o) => !o)}
+        onCloseMobile={() => setMobileNavOpen(false)}
+      />
 
-        <div className="app-main">
-          <header className="app-topbar">
-            <div className="d-flex align-items-center gap-2">
-              <span className="small fw-semibold text-muted-theme d-none d-sm-inline">
-                Cadence Workload &amp; Conflict Planner
-              </span>
-            </div>
+      <div className="app-main">
+        <header className="app-topbar">
+          <h5 className="fw-semibold mb-0 fs-6">{pageTitle}</h5>
 
-            <div className="d-flex align-items-center gap-2">
-              <button
-                type="button"
-                className="btn btn-outline-theme btn-sm"
-                onClick={handleToggleTheme}
-                aria-label="Toggle light or dark theme"
-              >
-                <i
-                  className={`bi ${
-                    theme === 'dark' ? 'bi-sun-fill' : 'bi-moon-stars-fill'
-                  } me-1`}
-                />
+          <div className="d-flex align-items-center gap-2">
+            <button
+              type="button"
+              className="btn btn-outline-theme btn-sm"
+              onClick={handleToggleTheme}
+              aria-label="Toggle light or dark theme"
+            >
+              <i
+                className={`bi ${theme === 'dark' ? 'bi-sun' : 'bi-moon'} me-1`}
+              />
+              <span className="d-none d-sm-inline">
                 {theme === 'dark' ? 'Light' : 'Dark'}
-              </button>
+              </span>
+            </button>
 
-              <button
-                type="button"
-                className="btn btn-teal btn-sm"
-                onClick={() => {
-                  setEditingTask(null);
-                  setTaskModalOpen(true);
-                }}
-                disabled={Boolean(backendError)}
-              >
-                <i className="bi bi-plus-lg me-1" />
-                Add Task
-              </button>
+            <button
+              type="button"
+              className="btn btn-accent btn-sm"
+              onClick={() => {
+                setEditingTask(null);
+                setTaskModalOpen(true);
+              }}
+              disabled={Boolean(backendError)}
+            >
+              <i className="bi bi-plus-lg me-1" />
+              Add Task
+            </button>
+          </div>
+        </header>
+
+        <main className="app-content">
+          {loading ? (
+            <div className="surface-card text-center py-5">
+              <div className="spinner-border text-secondary mb-3" role="status" />
+              <div className="small text-secondary-theme">
+                Loading your schedule...
+              </div>
             </div>
-          </header>
-
-          <main className="app-content">
-            {loading ? (
-              <div className="surface-card text-center py-5">
-                <div className="spinner-border text-secondary mb-3" role="status" />
-                <div className="small text-muted-theme">
-                  Loading your tasks and calculating workload...
+          ) : backendError ? (
+            <div className="surface-card">
+              <div className="d-flex align-items-start gap-3">
+                <i className="bi bi-wifi-off fs-4 text-status-danger" />
+                <div>
+                  <h6 className="fw-semibold mb-1">
+                    Backend Connection Unavailable
+                  </h6>
+                  <p className="small text-secondary-theme mb-3">
+                    {backendError}
+                  </p>
+                  <button
+                    type="button"
+                    className="btn btn-accent btn-sm"
+                    onClick={loadAllData}
+                  >
+                    <i className="bi bi-arrow-clockwise me-1" />
+                    Retry Connection
+                  </button>
                 </div>
               </div>
-            ) : backendError ? (
-              <div className="surface-card border-danger">
-                <div className="d-flex align-items-start gap-3">
-                  <i className="bi bi-wifi-off fs-3 text-danger" />
-                  <div>
-                    <h5 className="fw-bold mb-1">Backend Connection Unavailable</h5>
-                    <p className="small text-secondary-theme mb-3">
-                      {backendError}
-                    </p>
-                    <p className="small text-muted-theme mb-3">
-                      Make sure MongoDB is running and the Express server is started
-                      on port 5000 (<code>npm run dev</code> inside <code>server/</code>).
-                    </p>
-                    <button
-                      type="button"
-                      className="btn btn-teal btn-sm"
-                      onClick={loadAllData}
-                    >
-                      <i className="bi bi-arrow-clockwise me-1" />
-                      Retry Connection
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <Routes>
-                <Route
-                  path="/"
-                  element={
-                    <DashboardPage
-                      settings={settings}
-                      tasks={tasks}
-                      planner={planner}
-                      onOpenNewTask={() => {
-                        setEditingTask(null);
-                        setTaskModalOpen(true);
-                      }}
-                      onOpenProgressModal={(task) => setProgressTask(task)}
-                    />
-                  }
-                />
-                <Route
-                  path="/tasks"
-                  element={
-                    <TasksPage
-                      tasks={tasks}
-                      planner={planner}
-                      onOpenNewTask={() => {
-                        setEditingTask(null);
-                        setTaskModalOpen(true);
-                      }}
-                      onEditTask={(task) => {
-                        setEditingTask(task);
-                        setTaskModalOpen(true);
-                      }}
-                      onDeleteTask={(task) => setDeletingTask(task)}
-                      onToggleTask={handleToggleTask}
-                      onToggleSubtask={handleToggleSubtask}
-                      onOpenProgressModal={(task) => setProgressTask(task)}
-                    />
-                  }
-                />
-                <Route
-                  path="/planner"
-                  element={<WeeklyPlannerPage tasks={tasks} planner={planner} />}
-                />
-                <Route
-                  path="/insights"
-                  element={
-                    <InsightsPage
-                      tasks={tasks}
-                      planner={planner}
-                      onOpenNewTask={() => {
-                        setEditingTask(null);
-                        setTaskModalOpen(true);
-                      }}
-                    />
-                  }
-                />
-                <Route
-                  path="/focus"
-                  element={
-                    <FocusModePage
-                      tasks={tasks}
-                      onRecordProgress={handleRecordProgress}
-                      onOpenNewTask={() => {
-                        setEditingTask(null);
-                        setTaskModalOpen(true);
-                      }}
-                    />
-                  }
-                />
-                <Route
-                  path="/settings"
-                  element={
-                    <SettingsPage
-                      settings={settings}
-                      theme={theme}
-                      onToggleTheme={handleToggleTheme}
-                      onSaveSettings={handleSaveSettings}
-                      onLoadSampleData={handleLoadSampleData}
-                    />
-                  }
-                />
-              </Routes>
-            )}
-          </main>
-        </div>
+            </div>
+          ) : (
+            <Routes>
+              <Route
+                path="/"
+                element={
+                  <DashboardPage
+                    settings={settings}
+                    tasks={tasks}
+                    planner={planner}
+                    onOpenNewTask={() => {
+                      setEditingTask(null);
+                      setTaskModalOpen(true);
+                    }}
+                    onEditTask={(task) => {
+                      setEditingTask(task);
+                      setTaskModalOpen(true);
+                    }}
+                    onOpenProgressModal={(task) => setProgressTask(task)}
+                  />
+                }
+              />
+              <Route
+                path="/tasks"
+                element={
+                  <TasksPage
+                    tasks={tasks}
+                    planner={planner}
+                    onOpenNewTask={() => {
+                      setEditingTask(null);
+                      setTaskModalOpen(true);
+                    }}
+                    onEditTask={(task) => {
+                      setEditingTask(task);
+                      setTaskModalOpen(true);
+                    }}
+                    onDeleteTask={(task) => setDeletingTask(task)}
+                    onToggleTask={handleToggleTask}
+                    onToggleSubtask={handleToggleSubtask}
+                    onOpenProgressModal={(task) => setProgressTask(task)}
+                  />
+                }
+              />
+              <Route
+                path="/planner"
+                element={
+                  <WeeklyPlannerPage
+                    tasks={tasks}
+                    planner={planner}
+                    onEditTask={(task) => {
+                      setEditingTask(task);
+                      setTaskModalOpen(true);
+                    }}
+                  />
+                }
+              />
+              <Route
+                path="/focus"
+                element={
+                  <FocusModePage
+                    tasks={tasks}
+                    onRecordProgress={handleRecordProgress}
+                    onOpenNewTask={() => {
+                      setEditingTask(null);
+                      setTaskModalOpen(true);
+                    }}
+                  />
+                }
+              />
+              <Route
+                path="/insights"
+                element={
+                  <InsightsPage
+                    tasks={tasks}
+                    planner={planner}
+                    theme={theme}
+                    onOpenNewTask={() => {
+                      setEditingTask(null);
+                      setTaskModalOpen(true);
+                    }}
+                  />
+                }
+              />
+              <Route
+                path="/settings"
+                element={
+                  <SettingsPage
+                    settings={settings}
+                    theme={theme}
+                    onToggleTheme={handleToggleTheme}
+                    onSaveSettings={handleSaveSettings}
+                    onLoadSampleData={handleLoadSampleData}
+                  />
+                }
+              />
+            </Routes>
+          )}
+        </main>
       </div>
 
       <TaskFormModal
@@ -361,6 +380,14 @@ export default function App() {
       />
 
       <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppLayout />
     </BrowserRouter>
   );
 }
