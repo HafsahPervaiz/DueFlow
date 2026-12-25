@@ -1,0 +1,262 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  analyzeConflictsAndPlan,
+  findTasksForDuration,
+  getDayAvailability,
+  getAvailableMinutesBeforeDeadline,
+} = require('../utils/plannerEngine');
+
+function makeSettings(dailyMinutes = 240, overrides = [], unavailableDays = []) {
+  const days = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+  const weeklyAvailability = {};
+  for (const d of days) {
+    weeklyAvailability[d] = {
+      isAvailable: !unavailableDays.includes(d),
+      startTime: '09:00',
+      endTime: '21:00',
+      productiveMinutes: unavailableDays.includes(d) ? 0 : dailyMinutes,
+    };
+  }
+  return {
+    displayName: 'Hafsah',
+    weeklyAvailability,
+    dateOverrides: overrides,
+    theme: 'light',
+  };
+}
+
+// Reference "now": Monday 2026-03-02 at 08:00 AM local time (before 09:00-21:00 window)
+const MON_MORNING = new Date(2026, 2, 2, 8, 0, 0, 0);
+
+test('Case A: 8 hours required with 5 hours available before deadline detects 3-hour shortage', () => {
+  // Monday 150m + Tuesday 150m = 300m (5 hours) available before Tuesday 22:00
+  const settings = makeSettings(150);
+  const tuesdayNight = new Date(2026, 2, 3, 22, 0, 0, 0);
+
+  const tasks = [
+    {
+      _id: 't1',
+      title: 'Assessment Build',
+      category: 'Internship',
+      priority: 'High',
+      deadlineType: 'Fixed',
+      deadline: tuesdayNight,
+      estimatedMinutes: 480, // 8 hours
+      completedMinutes: 0,
+      status: 'Pending',
+    },
+  ];
+
+  const result = analyzeConflictsAndPlan(tasks, settings, MON_MORNING);
+  assert.equal(result.taskEvaluations[0].riskLevel, 'At Risk');
+  assert.equal(result.taskEvaluations[0].availableBeforeDeadline, 300);
+  assert.equal(result.taskEvaluations[0].shortageMinutes, 180); // 3 hours short
+  assert.equal(result.conflicts.length, 1);
+  assert.equal(result.conflicts[0].shortageMinutes, 180);
+});
+
+test('Case B: Early deadline shortage is NOT masked by later weekly availability', () => {
+  // 180m (3h) available today (Monday) before Tuesday 08:30 AM; 480m available later in the week
+  const settings = makeSettings(180);
+  const tuesdayEarly = new Date(2026, 2, 3, 8, 30, 0, 0); // before Tuesday 09:00 window starts!
+
+  const tasks = [
+    {
+      _id: 't1',
+      title: 'Early Exam Prep',
+      category: 'Academic',
+      priority: 'High',
+      deadlineType: 'Fixed',
+      deadline: tuesdayEarly,
+      estimatedMinutes: 300, // 5 hours
+      completedMinutes: 0,
+      status: 'Pending',
+    },
+  ];
+
+  const result = analyzeConflictsAndPlan(tasks, settings, MON_MORNING);
+  assert.equal(result.taskEvaluations[0].availableBeforeDeadline, 180);
+  assert.equal(result.taskEvaluations[0].shortageMinutes, 120); // 2 hours short
+  assert.equal(result.taskEvaluations[0].riskLevel, 'At Risk');
+});
+
+test('Case C: Completed task does not consume future workload capacity', () => {
+  const settings = makeSettings(240);
+  const tuesdayNight = new Date(2026, 2, 3, 22, 0, 0, 0);
+
+  const tasks = [
+    {
+      _id: 'done1',
+      title: 'Already Finished',
+      category: 'Academic',
+      priority: 'High',
+      deadlineType: 'Fixed',
+      deadline: tuesdayNight,
+      estimatedMinutes: 480,
+      completedMinutes: 480,
+      status: 'Completed',
+    },
+    {
+      _id: 'active1',
+      title: 'Remaining Task',
+      category: 'Work',
+      priority: 'Medium',
+      deadlineType: 'Flexible',
+      deadline: tuesdayNight,
+      estimatedMinutes: 120,
+      completedMinutes: 0,
+      status: 'Pending',
+    },
+  ];
+
+  const result = analyzeConflictsAndPlan(tasks, settings, MON_MORNING);
+  assert.equal(result.summary.completedTasks, 1);
+  assert.equal(result.summary.activeTasks, 1);
+  assert.equal(result.summary.totalRemainingMinutes, 120);
+  assert.equal(result.dailySchedule[0].allocatedMinutes, 120);
+  assert.equal(result.conflicts.length, 0);
+});
+
+test('Case D: Partial progress reduces scheduled work to remaining minutes only', () => {
+  const settings = makeSettings(240);
+  const wedNight = new Date(2026, 2, 4, 22, 0, 0, 0);
+
+  const tasks = [
+    {
+      _id: 'p1',
+      title: 'Halfway Task',
+      category: 'Internship',
+      priority: 'High',
+      deadlineType: 'Fixed',
+      deadline: wedNight,
+      estimatedMinutes: 300, // 5 hours
+      completedMinutes: 120, // 2 hours done -> 3 hours (180m) left
+      status: 'In Progress',
+    },
+  ];
+
+  const result = analyzeConflictsAndPlan(tasks, settings, MON_MORNING);
+  assert.equal(result.taskEvaluations[0].remainingMinutes, 180);
+  assert.equal(result.dailySchedule[0].allocatedMinutes, 180);
+  assert.equal(result.summary.totalRemainingMinutes, 180);
+});
+
+test('Unavailable days and date overrides are respected', () => {
+  // Tuesday is unavailable; Monday has 120m, Wednesday has 120m
+  const settings = makeSettings(120, [], ['tuesday']);
+  const wedNight = new Date(2026, 2, 4, 22, 0, 0, 0);
+
+  const avail = getAvailableMinutesBeforeDeadline(wedNight, settings, MON_MORNING);
+  assert.equal(avail, 240);
+
+  // Now add a date override making Tuesday available for 60m
+  const overrideSettings = makeSettings(
+    120,
+    [
+      {
+        date: '2026-03-03',
+        isAvailable: true,
+        startTime: '10:00',
+        endTime: '14:00',
+        productiveMinutes: 60,
+        note: 'Extra study slot',
+      },
+    ],
+    ['tuesday']
+  );
+
+  const availWithOverride = getAvailableMinutesBeforeDeadline(
+    wedNight,
+    overrideSettings,
+    MON_MORNING
+  );
+  assert.equal(availWithOverride, 300);
+});
+
+test('Same-day deadline and current time cap available hours accurately', () => {
+  const settings = makeSettings(240); // 09:00 - 21:00, 4h max
+  const midDayNow = new Date(2026, 2, 2, 19, 30, 0, 0); // 1.5 hours left until 21:00
+  const todayAvail = getDayAvailability(midDayNow, settings, midDayNow);
+  assert.equal(todayAvail.availableMinutes, 90);
+});
+
+test('Overdue tasks are flagged as Overdue and generate conflicts', () => {
+  const settings = makeSettings(240);
+  const yesterday = new Date(2026, 2, 1, 18, 0, 0, 0);
+
+  const tasks = [
+    {
+      _id: 'old1',
+      title: 'Missed Submission',
+      category: 'Academic',
+      priority: 'High',
+      deadlineType: 'Fixed',
+      deadline: yesterday,
+      estimatedMinutes: 60,
+      completedMinutes: 0,
+      status: 'Pending',
+    },
+  ];
+
+  const result = analyzeConflictsAndPlan(tasks, settings, MON_MORNING);
+  assert.equal(result.summary.overdueCount, 1);
+  assert.equal(result.taskEvaluations[0].riskLevel, 'Overdue');
+  assert.equal(result.conflicts[0].severity, 'Overdue');
+});
+
+test('Available Time Finder returns tasks fitting within duration ordered by deadline and priority', () => {
+  const tasks = [
+    {
+      _id: 'a',
+      title: 'Long Task',
+      category: 'Academic',
+      priority: 'High',
+      deadline: new Date(2026, 2, 3, 18, 0),
+      deadlineType: 'Fixed',
+      estimatedMinutes: 90,
+      completedMinutes: 0,
+      status: 'Pending',
+    },
+    {
+      _id: 'b',
+      title: 'Quick Revision',
+      category: 'Personal',
+      priority: 'Low',
+      deadline: new Date(2026, 2, 4, 18, 0),
+      deadlineType: 'Flexible',
+      estimatedMinutes: 25,
+      completedMinutes: 0,
+      status: 'Pending',
+    },
+    {
+      _id: 'c',
+      title: 'Urgent Short Review',
+      category: 'Internship',
+      priority: 'High',
+      deadline: new Date(2026, 2, 3, 12, 0),
+      deadlineType: 'Fixed',
+      estimatedMinutes: 30,
+      completedMinutes: 0,
+      status: 'Pending',
+    },
+  ];
+
+  const res30 = findTasksForDuration(tasks, 30, MON_MORNING);
+  assert.equal(res30.matchingTasks.length, 2);
+  assert.equal(res30.matchingTasks[0].taskId, 'c'); // earlier deadline first
+  assert.equal(res30.matchingTasks[1].taskId, 'b');
+
+  const res15 = findTasksForDuration(tasks, 15, MON_MORNING);
+  assert.equal(res15.matchingTasks.length, 0);
+  assert.ok(res15.partialSuggestions.length > 0);
+});
+
+test('Empty task list produces clean zeroed summary without errors', () => {
+  const settings = makeSettings(240);
+  const result = analyzeConflictsAndPlan([], settings, MON_MORNING);
+  assert.equal(result.summary.totalTasks, 0);
+  assert.equal(result.summary.activeTasks, 0);
+  assert.equal(result.conflicts.length, 0);
+  assert.equal(result.dailySchedule[0].allocatedMinutes, 0);
+});
