@@ -149,12 +149,17 @@ function AppLayout() {
     try {
       await api.logout();
     } catch {
-      // ignore network error on logout
+      showToast('Sign-out failed. Your session may still be active. Please try again.', 'error');
+      return;
     }
     setUser(null);
     setTasks([]);
     setSettings(null);
     setPlanner(null);
+    setTaskModalOpen(false);
+    setEditingTask(null);
+    setProgressTask(null);
+    setDeletingTask(null);
     navigate('/');
     showToast('Signed out.');
   }

@@ -2,8 +2,30 @@ const bcrypt = require('bcrypt');
 const User = require('../models/User');
 const Settings = require('../models/Settings');
 
+function startSession(req, res, next, user, status) {
+  req.session.regenerate(err => {
+    if (err) return next(err);
+    req.session.userId = String(user._id);
+    req.session.save(saveError => {
+      if (saveError) return next(saveError);
+      res.status(status).json({ success: true, data: user });
+    });
+  });
+}
+
+function validCredentials(body) {
+  return typeof body?.email === 'string' &&
+    /^\S+@\S+\.\S+$/.test(body.email.trim()) &&
+    typeof body.password === 'string' && body.password.length > 0;
+}
+
 async function register(req, res, next) {
   try {
+    if (!validCredentials(req.body) || ['firstName', 'lastName', 'headline'].some(
+      key => req.body[key] !== undefined && typeof req.body[key] !== 'string'
+    )) {
+      return res.status(400).json({ success: false, message: 'Check your name, email and password.' });
+    }
     const firstName = (req.body.firstName || '').trim();
     const lastName = (req.body.lastName || '').trim();
     const email = (req.body.email || '').trim().toLowerCase();
@@ -16,16 +38,10 @@ async function register(req, res, next) {
         message: 'First name is required.',
       });
     }
-    if (!/^\S+@\S+\.\S+$/.test(email)) {
+    if (password.length < 6 || !password.trim()) {
       return res.status(400).json({
         success: false,
-        message: 'Please enter a valid email address.',
-      });
-    }
-    if (typeof password !== 'string' || password.length < 6) {
-      return res.status(400).json({
-        success: false,
-        message: 'Password must be at least 6 characters long.',
+        message: 'Password must be at least 6 characters long and cannot be blank.',
       });
     }
 
@@ -51,11 +67,7 @@ async function register(req, res, next) {
       displayName: user.firstName,
     });
 
-    req.session.userId = String(user._id);
-    req.session.save((err) => {
-      if (err) return next(err);
-      res.status(201).json({ success: true, data: user });
-    });
+    startSession(req, res, next, user, 201);
   } catch (error) {
     next(error);
   }
@@ -63,15 +75,14 @@ async function register(req, res, next) {
 
 async function login(req, res, next) {
   try {
-    const email = (req.body.email || '').trim().toLowerCase();
-    const password = req.body.password || '';
-
-    if (!email || !password) {
+    if (!validCredentials(req.body)) {
       return res.status(400).json({
         success: false,
-        message: 'Email and password are required.',
+        message: 'A valid email and password are required.',
       });
     }
+    const email = req.body.email.trim().toLowerCase();
+    const password = req.body.password;
 
     const user = await User.findOne({ email });
     if (!user) {
@@ -89,14 +100,7 @@ async function login(req, res, next) {
       });
     }
 
-    req.session.regenerate((regenErr) => {
-      if (regenErr) return next(regenErr);
-      req.session.userId = String(user._id);
-      req.session.save((saveErr) => {
-        if (saveErr) return next(saveErr);
-        res.json({ success: true, data: user });
-      });
-    });
+    startSession(req, res, next, user, 200);
   } catch (error) {
     next(error);
   }

@@ -156,8 +156,11 @@ Create `server/.env` from `server/.env.example`:
 PORT=5000
 MONGODB_URI=mongodb://127.0.0.1:27017/cadence_planner
 CLIENT_URL=http://localhost:5173
-SESSION_SECRET=replace_with_a_long_random_secret
+SESSION_SECRET=
 ```
+
+Set `SESSION_SECRET` to a private value generated from at least 32 random bytes.
+Keep it out of version control. The server refuses to start if it is missing or blank.
 
 ### 2. Install Dependencies
 
@@ -187,12 +190,20 @@ Open `http://localhost:5173` in your browser.
 
 You can load demonstration tasks from **Settings -> Load Sample Tasks** in the UI, or via CLI in `server/`:
 ```bash
-npm run seed
+npm run seed -- --userId YOUR_TEST_ACCOUNT_ID
 ```
+
+Use the 24-character MongoDB ID of an existing disposable account. The CLI refuses
+to overwrite existing tasks unless you add `--replace`, which deletes all tasks
+for that account before inserting samples. Use only on a test database.
 
 ---
 
 ## Testing
+
+From the repository root, run `npm.cmd --prefix server test` for the isolated
+suite. Authentication and ownership tests use in-memory doubles. The separate
+live API check writes database records and requires a disposable database.
 
 Run backend unit tests (using Node's built-in test runner):
 ```bash

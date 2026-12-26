@@ -32,7 +32,7 @@ app.use(express.json({ limit: '1mb' }));
 app.use(
   session({
     name: 'dueflow.sid',
-    secret: process.env.SESSION_SECRET || 'dueflow-local-dev-secret-change-me',
+    secret: require('./utils/sessionSecret')(process.env.SESSION_SECRET),
     resave: false,
     saveUninitialized: false,
     store: MongoStore.create({
