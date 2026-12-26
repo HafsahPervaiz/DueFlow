@@ -29,6 +29,57 @@ function makeSettings(dailyMinutes = 240, overrides = [], unavailableDays = []) 
 // Reference "now": Monday 2026-03-02 at 08:00 AM local time (before 09:00-21:00 window)
 const MON_MORNING = new Date(2026, 2, 2, 8, 0, 0, 0);
 
+function pendingTask(id, estimatedMinutes, deadline) {
+  return { _id: id, title: id, estimatedMinutes, deadline, status: 'Pending',
+    priority: 'Medium', deadlineType: 'Fixed' };
+}
+
+test('Missed morning work does not consume afternoon capacity', () => {
+  const result = analyzeConflictsAndPlan([
+    pendingTask('early', 240, new Date(2026, 2, 2, 10)),
+    pendingTask('later', 180, new Date(2026, 2, 2, 14)),
+  ], makeSettings(300), new Date(2026, 2, 2, 9));
+  assert.deepEqual(result.taskEvaluations.map(t => t.shortageMinutes), [180, 0]);
+  assert.equal(result.summary.atRiskCount, 1);
+  assert.equal(result.summary.tightCount, 0);
+  assert.deepEqual(result.conflicts.map(c => c.taskId), ['early']);
+  assert.deepEqual(result.dailySchedule[0].allocations.map(a => [a.allocatedMinutes, a.riskLevel]),
+    [[60, 'At Risk'], [180, 'Safe']]);
+});
+
+test('Work outside a one-day view can still fit by Thursday', () => {
+  const tasks = [pendingTask('later', 360, new Date(2026, 2, 5, 18))];
+  const short = analyzeConflictsAndPlan(tasks, makeSettings(), MON_MORNING, 1);
+  assert.equal(short.dailySchedule.length, 1);
+  assert.equal(short.dailySchedule[0].allocatedMinutes, 240);
+  assert.deepEqual(short.unscheduledWork, []);
+  assert.equal(short.deferredWork[0].deferredMinutes, 120);
+  const full = analyzeConflictsAndPlan(tasks, makeSettings(), MON_MORNING, 4);
+  assert.deepEqual(full.deferredWork, []);
+  assert.deepEqual(full.unscheduledWork, []);
+  assert.equal(full.dailySchedule[1].allocatedMinutes, 120);
+});
+
+test('A short view separates deferred minutes from a true shortage', () => {
+  const result = analyzeConflictsAndPlan([
+    pendingTask('mixed', 540, new Date(2026, 2, 3, 18)),
+  ], makeSettings(), MON_MORNING, 1);
+  assert.equal(result.unscheduledWork[0].unscheduledMinutes, 60);
+  assert.equal(result.deferredWork[0].deferredMinutes, 240);
+});
+
+test('Shared deadline explains both standalone and combined shortages', () => {
+  const deadline = new Date(2026, 2, 2, 14);
+  const result = analyzeConflictsAndPlan([
+    pendingTask('first', 120, deadline), pendingTask('second', 480, deadline),
+  ], makeSettings(300), MON_MORNING);
+  const [conflict] = result.conflicts;
+  assert.equal(conflict.requiredMinutes, 600);
+  assert.equal(conflict.shortageMinutes, 300);
+  assert.match(conflict.message, /3h.*5h.*short by 5h/);
+  assert.equal(result.taskEvaluations[1].reason, conflict.message);
+});
+
 test('Case A: 8 hours required with 5 hours available before deadline detects 3-hour shortage', () => {
   // Monday 150m + Tuesday 150m = 300m (5 hours) available before Tuesday 22:00
   const settings = makeSettings(150);

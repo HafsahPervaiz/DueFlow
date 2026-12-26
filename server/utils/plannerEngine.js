@@ -222,7 +222,7 @@ function analyzeConflictsAndPlan(tasks, settings, referenceNow = new Date(), hor
 
   const taskEvaluations = [];
   const conflicts = [];
-  let cumulativeRemaining = 0;
+  let reservedMinutes = 0;
 
   // Evaluate overdue tasks first
   for (const task of sortedOverdue) {
@@ -262,19 +262,23 @@ function analyzeConflictsAndPlan(tasks, settings, referenceNow = new Date(), hor
   for (let i = 0; i < sortedUpcoming.length; i++) {
     const task = sortedUpcoming[i];
     const remaining = getTaskRemainingMinutes(task);
-    cumulativeRemaining += remaining;
-
     const availableBeforeDeadline = getAvailableMinutesBeforeDeadline(task.deadline, settings, now);
+    // Earlier work that missed its cutoff cannot occupy later slots.
+    const cumulativeRemaining = reservedMinutes + remaining;
+    reservedMinutes = Math.min(cumulativeRemaining, availableBeforeDeadline);
     const individualShortage = Math.max(0, remaining - availableBeforeDeadline);
     const cumulativeShortage = Math.max(0, cumulativeRemaining - availableBeforeDeadline);
 
     let riskLevel = 'Safe';
-    let reason = `Sufficient time available (${formatDuration(availableBeforeDeadline)} available for ${formatDuration(cumulativeRemaining)} cumulative work).`;
+    let reason = `Sufficient time available (${formatDuration(availableBeforeDeadline)} available for ${formatDuration(cumulativeRemaining)} planned work).`;
 
     if (cumulativeShortage > 0 || individualShortage > 0) {
       riskLevel = 'At Risk';
       if (individualShortage > 0) {
         reason = `"${task.title}" alone requires ${formatDuration(remaining)}, but only ${formatDuration(availableBeforeDeadline)} is available before its deadline (short by ${formatDuration(individualShortage)}).`;
+        if (cumulativeShortage > individualShortage) {
+          reason += ` Including earlier scheduled work, ${formatDuration(cumulativeRemaining)} is needed with ${formatDuration(availableBeforeDeadline)} available (short by ${formatDuration(cumulativeShortage)}).`;
+        }
       } else {
         reason = `You have ${formatDuration(cumulativeRemaining)} of remaining work due by ${formatReadableDeadline(task.deadline)}, but only ${formatDuration(availableBeforeDeadline)} of productive time available (short by ${formatDuration(cumulativeShortage)}).`;
       }
@@ -365,11 +369,12 @@ function analyzeConflictsAndPlan(tasks, settings, referenceNow = new Date(), hor
     }
   }
 
-  const evalMap = new Map(taskEvaluations.map((e) => [e.taskId, e]));
   const unscheduledWork = [];
+  const deferredWork = [];
 
   // Allocate upcoming tasks into available days up to their deadline
-  for (const task of sortedUpcoming) {
+  for (const [index, task] of sortedUpcoming.entries()) {
+    const evaluation = taskEvaluations[sortedOverdue.length + index];
     const taskId = String(task._id || task.id || '');
     let toAllocate = getTaskRemainingMinutes(task);
     if (toAllocate <= 0) continue;
@@ -407,20 +412,25 @@ function analyzeConflictsAndPlan(tasks, settings, referenceNow = new Date(), hor
         deadlineType: task.deadlineType,
         deadline: task.deadline,
         allocatedMinutes: chunk,
-        riskLevel: evalMap.get(taskId)?.riskLevel || 'Safe',
+        riskLevel: evaluation.riskLevel,
       });
       daySlot.allocatedMinutes += chunk;
       daySlot.remainingCapacity -= chunk;
       toAllocate -= chunk;
     }
 
-    if (toAllocate > 0) {
+    const shortage = evaluation.shortageMinutes;
+    const deferredMinutes = toAllocate - shortage;
+    if (deferredMinutes > 0) {
+      deferredWork.push({ taskId, title: task.title, deadline: task.deadline, deferredMinutes });
+    }
+    if (shortage > 0) {
       unscheduledWork.push({
         taskId,
         title: task.title,
         deadline: task.deadline,
-        unscheduledMinutes: toAllocate,
-        reason: `Could not fit ${formatDuration(toAllocate)} before ${formatReadableDeadline(task.deadline)} within available capacity.`,
+        unscheduledMinutes: shortage,
+        reason: `Could not fit ${formatDuration(shortage)} before ${formatReadableDeadline(task.deadline)} within available capacity.`,
       });
     }
   }
@@ -466,6 +476,7 @@ function analyzeConflictsAndPlan(tasks, settings, referenceNow = new Date(), hor
     conflicts,
     dailySchedule,
     unscheduledWork,
+    deferredWork,
   };
 }
 
