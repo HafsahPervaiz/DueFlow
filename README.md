@@ -2,9 +2,19 @@
 
 **DueFlow** is a MERN stack personal workload and deadline planning web application built for students, interns, and working professionals who juggle overlapping assignments, exams, assessments, and personal commitments.
 
-Instead of acting as a passive to-do list, DueFlow compares your **remaining task effort** against your **realistic daily productive availability** before each deadline, detects time shortages in advance, suggests a flexible day-by-day plan, and helps you use spare time slots effectively.
+DueFlow compares your **remaining task effort** against your **realistic daily productive availability** before each deadline, detects time shortages in advance, suggests a flexible day-by-day plan, and helps you use spare time slots effectively.
 
 ---
+
+## Can both tasks fit before the deadline?
+
+With five productive hours left, an eight-hour report is **three hours short**. Add two hours of higher-priority revision due at the same time and the **combined shortage becomes five hours**. DueFlow shows both numbers so the user can see how much work needs to move.
+
+[See the verified warning](docs/evidence/deadline-conflict.png) · [Testing results](docs/TESTING.md) · [Code0 activities](docs/AI_USAGE.md)
+
+![Weekly planner with four hours allocated on Monday and Tuesday](docs/screenshots/04-weekly-planner.png)
+
+[Dashboard](docs/screenshots/02-dashboard.png) · [Tasks](docs/screenshots/03-tasks.png) · [Insights](docs/screenshots/06-insights.png) · [Focus mode](docs/screenshots/07-focus-mode.png) · [Sign in](docs/screenshots/01-login.png) · [Dark mode](docs/screenshots/08-dark-mode.png)
 
 ## Problem Statement
 

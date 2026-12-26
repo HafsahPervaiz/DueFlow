@@ -34,12 +34,16 @@ I used Code0 to check how DueFlow handles sessions and keeps users' tasks separa
 
 I asked Code0 to review the API routes, navigation, installation instructions and tracked configuration, and to run the tests and build without writing to a real database. It found outdated setup and test information, a missing single-task endpoint in the README and a possible zero-minute state when reopening a task.
 
-**Verification and outcome.** A separate assistant-run check confirmed 26 passing server tests and a successful production build with Vite's `--configLoader runner`. The default loader encountered a Windows permission error in the sandbox. Fresh installation, full browser testing and persistence after restarting the server remain unverified.
+**Verification and outcome.** A separate assistant-run check confirmed 26 passing server tests and a successful production build with Vite's `--configLoader runner`. The default loader encountered a Windows permission error in the sandbox. I subsequently confirmed persistence after restarting the server. A clean installation remains unverified.
 
-## Personal verification checklist
+## Independent checks
 
-The following checks remain open.
+1. I located the create and update branches in `handleSaveTask` in App.jsx and the call to `refreshPlanAndTasks` after saving. I created a task and confirmed it remained after a refresh.
+2. I checked the available hours when the dashboard first showed a seven-hour combined shortage. Sunday had only three hours available. I corrected the date-specific settings to give Sunday five hours.
+3. I compared the revised warning with the arithmetic. The report alone was three hours short and the two tasks together were five hours short. I also ran the server suite locally and saw 26 passes and zero failures.
+4. I compared the two account dashboards and checked that both active tasks remained after a backend restart.
+5. I checked the running application by creating, editing, completing, reopening and deleting a test task. The production build check was assistant-run.
 
-- [ ] Create a task, refresh the page and confirm that the task remains visible. Locate the save and refresh calls in App.jsx.
-- [ ] Compare the shared-deadline warning with the three-hour and five-hour shortages calculated above.
-- [ ] Run the server suite locally and inspect the four new results.
+[Testing evidence](TESTING.md)
+
+Antigravity also prepared a separate demonstration account, exercised the browser interface and captured the presentation screenshots. These browser checks are recorded separately from my manual tests.
