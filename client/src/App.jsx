@@ -1,11 +1,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
 import { api } from './services/api';
 import Sidebar from './components/Sidebar';
 import ToastBanner from './components/ToastBanner';
 import TaskFormModal from './components/TaskFormModal';
 import ProgressModal from './components/ProgressModal';
 import ConfirmModal from './components/ConfirmModal';
+import AuthPage from './pages/AuthPage';
 import DashboardPage from './pages/DashboardPage';
 import TasksPage from './pages/TasksPage';
 import WeeklyPlannerPage from './pages/WeeklyPlannerPage';
@@ -16,26 +23,30 @@ import SettingsPage from './pages/SettingsPage';
 const PAGE_TITLES = {
   '/': 'Dashboard',
   '/tasks': 'Tasks',
-  '/planner': 'Weekly Planner',
-  '/focus': 'Focus Mode',
+  '/planner': 'Weekly planner',
+  '/focus': 'Focus mode',
   '/insights': 'Insights',
   '/settings': 'Settings',
 };
 
 function AppLayout() {
   const location = useLocation();
+  const navigate = useNavigate();
   const pageTitle = PAGE_TITLES[location.pathname] || 'DueFlow';
 
   const [theme, setTheme] = useState(
-    () => localStorage.getItem('dueflow_theme') || localStorage.getItem('cadence_theme') || 'light'
+    () => localStorage.getItem('dueflow_theme') || 'light'
   );
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const [user, setUser] = useState(null);
+  const [authChecking, setAuthChecking] = useState(true);
 
   const [tasks, setTasks] = useState([]);
   const [settings, setSettings] = useState(null);
   const [planner, setPlanner] = useState(null);
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [backendError, setBackendError] = useState('');
   const [toast, setToast] = useState(null);
 
@@ -57,7 +68,7 @@ function AppLayout() {
     }, 4000);
   }, []);
 
-  const loadAllData = useCallback(async () => {
+  const loadWorkspaceData = useCallback(async () => {
     setLoading(true);
     setBackendError('');
     try {
@@ -69,18 +80,45 @@ function AppLayout() {
       setTasks(tasksRes.data || []);
       setSettings(settingsRes.data || null);
       setPlanner(plannerRes.data || null);
+      if (settingsRes.data?.theme) {
+        setTheme(settingsRes.data.theme);
+      }
     } catch (err) {
-      setBackendError(
-        err.message || 'Unable to connect to the DueFlow backend server.'
-      );
+      if (err.status === 401) {
+        setUser(null);
+      } else {
+        setBackendError(
+          err.message || 'Unable to connect to the DueFlow backend server.'
+        );
+      }
     } finally {
       setLoading(false);
     }
   }, []);
 
+  const checkSession = useCallback(async () => {
+    setAuthChecking(true);
+    setBackendError('');
+    try {
+      const meRes = await api.getMe();
+      setUser(meRes.data);
+      await loadWorkspaceData();
+    } catch (err) {
+      if (err.status === 401) {
+        setUser(null);
+      } else {
+        setBackendError(
+          err.message || 'Unable to reach the DueFlow backend server.'
+        );
+      }
+    } finally {
+      setAuthChecking(false);
+    }
+  }, [loadWorkspaceData]);
+
   useEffect(() => {
-    loadAllData();
-  }, [loadAllData]);
+    checkSession();
+  }, [checkSession]);
 
   async function refreshPlanAndTasks() {
     const [tasksRes, plannerRes] = await Promise.all([
@@ -91,10 +129,51 @@ function AppLayout() {
     setPlanner(plannerRes.data || null);
   }
 
+  async function handleLogin(credentials) {
+    const res = await api.login(credentials);
+    setUser(res.data);
+    await loadWorkspaceData();
+    navigate('/');
+    showToast(`Welcome back, ${res.data.firstName}!`);
+  }
+
+  async function handleRegister(payload) {
+    const res = await api.register(payload);
+    setUser(res.data);
+    await loadWorkspaceData();
+    navigate('/');
+    showToast(`Account created. Welcome, ${res.data.firstName}!`);
+  }
+
+  async function handleLogout() {
+    try {
+      await api.logout();
+    } catch {
+      // ignore network error on logout
+    }
+    setUser(null);
+    setTasks([]);
+    setSettings(null);
+    setPlanner(null);
+    navigate('/');
+    showToast('Signed out.');
+  }
+
+  async function handleUpdateProfile(payload) {
+    try {
+      const res = await api.updateProfile(payload);
+      setUser(res.data);
+      showToast('Profile updated.');
+    } catch (err) {
+      showToast(err.message || 'Could not update profile.', 'error');
+      throw err;
+    }
+  }
+
   function handleToggleTheme() {
     const next = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
-    if (settings) {
+    if (user && settings) {
       api
         .updateSettings({ theme: next })
         .then((res) => setSettings(res.data))
@@ -162,7 +241,7 @@ function AppLayout() {
       setSettings(res.data);
       const plannerRes = await api.getPlannerOverview(21);
       setPlanner(plannerRes.data);
-      showToast('Settings saved.');
+      showToast('Availability saved.');
     } catch (err) {
       showToast(err.message || 'Could not save settings.', 'error');
       throw err;
@@ -179,37 +258,75 @@ function AppLayout() {
     }
   }
 
+  if (authChecking) {
+    return (
+      <div className="min-vh-100 d-flex align-items-center justify-content-center">
+        <div className="text-center">
+          <div className="spinner-border text-secondary mb-2" role="status" />
+          <div className="small text-secondary-theme">Loading DueFlow...</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user && !backendError) {
+    return (
+      <>
+        <AuthPage
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
+          onLogin={handleLogin}
+          onRegister={handleRegister}
+        />
+        <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
+      </>
+    );
+  }
+
   return (
     <div className="app-shell">
       <Sidebar
-        displayName={settings?.displayName}
+        user={user}
         mobileOpen={mobileNavOpen}
         onToggleMobile={() => setMobileNavOpen((o) => !o)}
         onCloseMobile={() => setMobileNavOpen(false)}
+        onLogout={handleLogout}
       />
 
       <div className="app-main">
         <header className="app-topbar">
-          <h5 className="fw-semibold mb-0 fs-6">{pageTitle}</h5>
+          <h5 className="fw-bold mb-0">{pageTitle}</h5>
 
           <div className="d-flex align-items-center gap-2">
             <button
               type="button"
-              className="btn btn-outline-theme btn-sm"
-              onClick={handleToggleTheme}
-              aria-label="Toggle light or dark theme"
+              className="btn btn-ghost-theme btn-sm"
+              title="Search tasks"
+              aria-label="Search tasks"
+              onClick={() => navigate('/tasks')}
+              disabled={Boolean(backendError)}
             >
-              <i
-                className={`bi ${theme === 'dark' ? 'bi-sun' : 'bi-moon'} me-1`}
-              />
-              <span className="d-none d-sm-inline">
-                {theme === 'dark' ? 'Light' : 'Dark'}
-              </span>
+              <i className="bi bi-search" />
             </button>
 
             <button
               type="button"
-              className="btn btn-accent btn-sm"
+              className="theme-pill-toggle"
+              onClick={handleToggleTheme}
+              aria-label="Toggle light or dark theme"
+              title="Toggle theme"
+            >
+              <i
+                className={`bi ${
+                  theme === 'dark' ? 'bi-moon-stars-fill' : 'bi-sun-fill text-accent'
+                }`}
+              />
+              <i className="bi bi-circle-fill" style={{ fontSize: '0.45rem', opacity: 0.45 }} />
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-accent btn-sm px-3"
               onClick={() => {
                 setEditingTask(null);
                 setTaskModalOpen(true);
@@ -217,7 +334,7 @@ function AppLayout() {
               disabled={Boolean(backendError)}
             >
               <i className="bi bi-plus-lg me-1" />
-              Add Task
+              Add task
             </button>
           </div>
         </header>
@@ -244,7 +361,7 @@ function AppLayout() {
                   <button
                     type="button"
                     className="btn btn-accent btn-sm"
-                    onClick={loadAllData}
+                    onClick={checkSession}
                   >
                     <i className="bi bi-arrow-clockwise me-1" />
                     Retry Connection
@@ -258,9 +375,10 @@ function AppLayout() {
                 path="/"
                 element={
                   <DashboardPage
-                    settings={settings}
+                    user={user}
                     tasks={tasks}
                     planner={planner}
+                    theme={theme}
                     onOpenNewTask={() => {
                       setEditingTask(null);
                       setTaskModalOpen(true);
@@ -269,7 +387,6 @@ function AppLayout() {
                       setEditingTask(task);
                       setTaskModalOpen(true);
                     }}
-                    onOpenProgressModal={(task) => setProgressTask(task)}
                   />
                 }
               />
@@ -338,11 +455,14 @@ function AppLayout() {
                 path="/settings"
                 element={
                   <SettingsPage
+                    user={user}
                     settings={settings}
                     theme={theme}
                     onToggleTheme={handleToggleTheme}
+                    onUpdateProfile={handleUpdateProfile}
                     onSaveSettings={handleSaveSettings}
                     onLoadSampleData={handleLoadSampleData}
+                    onLogout={handleLogout}
                   />
                 }
               />

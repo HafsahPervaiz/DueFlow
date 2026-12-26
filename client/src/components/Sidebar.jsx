@@ -2,26 +2,25 @@ import React, { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 
 const PRIMARY_NAV = [
-  { to: '/', label: 'Dashboard', icon: 'bi-grid' },
+  { to: '/', label: 'Dashboard', icon: 'bi-house-door' },
   { to: '/tasks', label: 'Tasks', icon: 'bi-check2-square' },
-  { to: '/planner', label: 'Weekly Planner', icon: 'bi-calendar3-week' },
-  { to: '/focus', label: 'Focus Mode', icon: 'bi-stopwatch' },
-  { to: '/insights', label: 'Insights', icon: 'bi-bar-chart-line' },
+  { to: '/planner', label: 'Weekly planner', icon: 'bi-calendar3' },
+  { to: '/focus', label: 'Focus mode', icon: 'bi-bullseye' },
+  { to: '/insights', label: 'Insights', icon: 'bi-bar-chart' },
 ];
 
-function getInitials(name) {
-  const parts = (name || 'User').trim().split(/\s+/);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-  return (parts[0][0] || 'U').toUpperCase();
+function getInitials(firstName, lastName) {
+  const f = (firstName || '').trim()[0] || '';
+  const l = (lastName || '').trim()[0] || '';
+  return (f + l || 'U').toUpperCase();
 }
 
 export default function Sidebar({
-  displayName,
+  user,
   mobileOpen,
   onToggleMobile,
   onCloseMobile,
+  onLogout,
 }) {
   const [collapsed, setCollapsed] = useState(false);
 
@@ -37,48 +36,37 @@ export default function Sidebar({
             className="flex-shrink-0"
             aria-hidden="true"
           >
-            <rect width="32" height="32" rx="8" fill="var(--accent-primary)" />
-            <circle cx="16" cy="16" r="8.5" stroke="#FFFFFF" strokeWidth="2.2" />
+            <circle cx="16" cy="16" r="11" stroke="#FAF6F0" strokeWidth="2.2" />
             <path
-              d="M16 11.5V16L19 18.5"
-              stroke="#FFFFFF"
+              d="M16 10.5V16L19.8 18.8"
+              stroke="#FAF6F0"
               strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
           </svg>
           {!collapsed && (
-            <div className="text-truncate">
-              <div className="fw-bold lh-1" style={{ fontSize: '1.05rem' }}>
-                DueFlow
-              </div>
-              <small
-                className="text-muted-theme d-block text-truncate"
-                style={{ fontSize: '0.7rem' }}
-              >
-                Deadline &amp; Workload Planner
-              </small>
-            </div>
+            <span className="fw-semibold fs-5 text-truncate" style={{ color: 'var(--text-sidebar)' }}>
+              DueFlow
+            </span>
           )}
         </div>
 
         <button
           type="button"
-          className="btn btn-ghost-theme btn-sm p-1 d-none d-lg-inline-flex"
+          className="btn btn-sm p-1 d-none d-lg-inline-flex border-0"
+          style={{ color: 'var(--text-sidebar-muted)' }}
           onClick={() => setCollapsed((c) => !c)}
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
-          <i
-            className={`bi ${
-              collapsed ? 'bi-chevron-right' : 'bi-layout-sidebar'
-            }`}
-          />
+          <i className={`bi ${collapsed ? 'bi-chevron-right' : 'bi-layout-sidebar'}`} />
         </button>
 
         <button
           type="button"
-          className="btn btn-ghost-theme btn-sm p-1 d-lg-none"
+          className="btn btn-sm p-1 d-lg-none border-0"
+          style={{ color: 'var(--text-sidebar)' }}
           onClick={onToggleMobile}
           aria-label="Toggle navigation"
         >
@@ -109,7 +97,7 @@ export default function Sidebar({
           ))}
         </div>
 
-        <div className="pt-2 mt-2 border-top" style={{ borderColor: 'var(--border-color)' }}>
+        <div className="sidebar-footer">
           <NavLink
             to="/settings"
             onClick={onCloseMobile}
@@ -121,19 +109,33 @@ export default function Sidebar({
             <i className="bi bi-gear" />
             {!collapsed && <span>Settings</span>}
           </NavLink>
+
+          <div className="d-flex align-items-center justify-content-between gap-2 px-2 py-2 mt-1">
+            <div className="d-flex align-items-center gap-2 min-w-0">
+              <span className="profile-avatar">
+                {getInitials(user?.firstName, user?.lastName)}
+              </span>
+              {!collapsed && (
+                <span className="small fw-medium text-truncate" style={{ color: 'var(--text-sidebar)' }}>
+                  {user?.firstName}
+                </span>
+              )}
+            </div>
+            {!collapsed && (
+              <button
+                type="button"
+                className="btn btn-sm p-1 border-0"
+                style={{ color: 'var(--text-sidebar-muted)' }}
+                onClick={onLogout}
+                title="Sign out"
+                aria-label="Sign out"
+              >
+                <i className="bi bi-box-arrow-right" />
+              </button>
+            )}
+          </div>
         </div>
       </nav>
-
-      <div className="sidebar-profile d-none d-lg-flex align-items-center gap-2 px-1">
-        <span className="profile-avatar">{getInitials(displayName)}</span>
-        {!collapsed && (
-          <div className="text-truncate">
-            <div className="small fw-semibold text-truncate">
-              {displayName || 'Personal Planner'}
-            </div>
-          </div>
-        )}
-      </div>
     </aside>
   );
 }

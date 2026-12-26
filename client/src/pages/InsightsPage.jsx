@@ -9,7 +9,7 @@ import {
   BarElement,
 } from 'chart.js';
 import { Doughnut, Bar } from 'react-chartjs-2';
-import { formatDuration } from '../utils/formatters';
+import { formatDateTime, formatDuration } from '../utils/formatters';
 import EmptyState from '../components/EmptyState';
 
 ChartJS.register(
@@ -23,6 +23,14 @@ ChartJS.register(
 
 export default function InsightsPage({ tasks, planner, theme, onOpenNewTask }) {
   const isDark = theme === 'dark';
+  const accomplishments = planner?.accomplishments || {
+    totalCompleted: 0,
+    completedToday: 0,
+    completedThisWeek: 0,
+    completedThisMonth: 0,
+    recentCompleted: [],
+    milestones: [],
+  };
 
   const stats = useMemo(() => {
     const all = tasks || [];
@@ -70,9 +78,9 @@ export default function InsightsPage({ tasks, planner, theme, onOpenNewTask }) {
     return (
       <div className="surface-card">
         <EmptyState
-          icon="bi-bar-chart-line"
+          icon="bi-bar-chart"
           title="No insights to show yet"
-          description="Add tasks and log progress to see your completion breakdown and remaining workload by category."
+          description="Add tasks and record progress to track your completion milestones and category workload."
           actionLabel="Create Task"
           onAction={onOpenNewTask}
         />
@@ -80,8 +88,8 @@ export default function InsightsPage({ tasks, planner, theme, onOpenNewTask }) {
     );
   }
 
-  const labelColor = isDark ? '#A7B2C3' : '#64748B';
-  const gridColor = isDark ? '#323C4A' : '#E2E6EB';
+  const labelColor = isDark ? '#B4B0A6' : '#666156';
+  const gridColor = isDark ? '#323932' : '#E6DDD0';
 
   const statusChartData = {
     labels: ['Completed', 'In Progress', 'Pending'],
@@ -89,8 +97,8 @@ export default function InsightsPage({ tasks, planner, theme, onOpenNewTask }) {
       {
         data: [stats.completed, stats.inProgress, stats.pending],
         backgroundColor: isDark
-          ? ['#72C7A5', '#83ADE5', '#64748B']
-          : ['#32836B', '#426FA8', '#94A3B8'],
+          ? ['#8AA678', '#E09662', '#5A6158']
+          : ['#4B5E3C', '#D9824C', '#B8B0A4'],
         borderWidth: 0,
       },
     ],
@@ -102,7 +110,7 @@ export default function InsightsPage({ tasks, planner, theme, onOpenNewTask }) {
       {
         label: 'Remaining Hours',
         data: stats.categoryHours,
-        backgroundColor: isDark ? '#83ADE5' : '#426FA8',
+        backgroundColor: isDark ? '#8AA678' : '#4B5E3C',
         borderRadius: 6,
       },
     ],
@@ -110,58 +118,52 @@ export default function InsightsPage({ tasks, planner, theme, onOpenNewTask }) {
 
   return (
     <div className="d-flex flex-column gap-4">
+      {/* Accomplishments Summary */}
       <div className="row g-3">
-        <div className="col-md-4">
+        <div className="col-6 col-lg-3">
           <div className="surface-card h-100">
-            <div className="text-secondary-theme small">Completion Rate</div>
-            <div className="fs-4 fw-semibold mt-1">{stats.completionRate}%</div>
-            <div className="small text-muted-theme">
-              {stats.completed} of {stats.total} tasks finished
-            </div>
+            <div className="text-secondary-theme small">Completed Today</div>
+            <div className="fs-4 fw-bold mt-1">{accomplishments.completedToday}</div>
           </div>
         </div>
-        <div className="col-md-4">
+        <div className="col-6 col-lg-3">
+          <div className="surface-card h-100">
+            <div className="text-secondary-theme small">This Week</div>
+            <div className="fs-4 fw-bold mt-1">{accomplishments.completedThisWeek}</div>
+          </div>
+        </div>
+        <div className="col-6 col-lg-3">
+          <div className="surface-card h-100">
+            <div className="text-secondary-theme small">This Month</div>
+            <div className="fs-4 fw-bold mt-1">{accomplishments.completedThisMonth}</div>
+          </div>
+        </div>
+        <div className="col-6 col-lg-3">
           <div className="surface-card h-100">
             <div className="text-secondary-theme small">Logged Effort</div>
-            <div className="fs-4 fw-semibold mt-1">
+            <div className="fs-4 fw-bold mt-1">
               {formatDuration(stats.totalCompletedMins)}
             </div>
             <div className="small text-muted-theme">
-              of {formatDuration(stats.totalEstimated)} estimated
-            </div>
-          </div>
-        </div>
-        <div className="col-md-4">
-          <div className="surface-card h-100">
-            <div className="text-secondary-theme small">Needs Attention</div>
-            <div
-              className={`fs-4 fw-semibold mt-1 ${
-                (planner?.summary?.atRiskCount || 0) > 0
-                  ? 'text-status-danger'
-                  : 'text-status-success'
-              }`}
-            >
-              {planner?.summary?.atRiskCount || 0}
-            </div>
-            <div className="small text-muted-theme">
-              {planner?.summary?.overdueCount || 0} overdue tasks
+              of {formatDuration(stats.totalEstimated)} ({stats.completionRate}%)
             </div>
           </div>
         </div>
       </div>
 
+      {/* Charts */}
       <div className="row g-4">
         <div className="col-lg-5">
           <div className="surface-card h-100">
             <h6 className="fw-semibold mb-3">Task Status</h6>
-            <div style={{ maxWidth: '260px', margin: '0 auto' }}>
+            <div style={{ maxWidth: '250px', margin: '0 auto' }}>
               <Doughnut
                 data={statusChartData}
                 options={{
                   plugins: {
                     legend: {
                       position: 'bottom',
-                      labels: { color: labelColor, boxWidth: 12, padding: 16 },
+                      labels: { color: labelColor, boxWidth: 12, padding: 14 },
                     },
                   },
                 }}
@@ -191,6 +193,74 @@ export default function InsightsPage({ tasks, planner, theme, onOpenNewTask }) {
                 },
               }}
             />
+          </div>
+        </div>
+      </div>
+
+      {/* Milestones & Recent Completions */}
+      <div className="row g-4">
+        <div className="col-lg-6">
+          <div className="surface-card h-100">
+            <h6 className="fw-semibold mb-3">Milestones</h6>
+            <div className="row g-2">
+              {accomplishments.milestones.map((m) => (
+                <div key={m.id} className="col-sm-6">
+                  <div
+                    className="subtle-panel p-2 px-3 d-flex align-items-center gap-2 h-100"
+                    style={{ opacity: m.earned ? 1 : 0.55 }}
+                  >
+                    <i
+                      className={`bi ${
+                        m.earned
+                          ? 'bi-award-fill text-accent'
+                          : 'bi-lock text-muted-theme'
+                      } fs-5`}
+                    />
+                    <div>
+                      <div className="small fw-semibold">{m.label}</div>
+                      <div className="text-muted-theme" style={{ fontSize: '0.73rem' }}>
+                        {m.description}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="col-lg-6">
+          <div className="surface-card p-0 overflow-hidden h-100">
+            <div
+              className="px-3 py-3 border-bottom"
+              style={{ borderColor: 'var(--border-color)' }}
+            >
+              <h6 className="fw-semibold mb-0">Recent Completions</h6>
+            </div>
+            {accomplishments.recentCompleted.length === 0 ? (
+              <div className="p-3 small text-secondary-theme">
+                Complete a task to see it in your recent history.
+              </div>
+            ) : (
+              <div>
+                {accomplishments.recentCompleted.map((item) => (
+                  <div
+                    key={item.taskId}
+                    className="list-row d-flex align-items-center justify-content-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="small fw-medium text-truncate">{item.title}</div>
+                      <div className="text-muted-theme" style={{ fontSize: '0.75rem' }}>
+                        {item.category} • {formatDateTime(item.completedAt)}
+                      </div>
+                    </div>
+                    <span className="risk-badge risk-safe flex-shrink-0">
+                      {formatDuration(item.estimatedMinutes)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>

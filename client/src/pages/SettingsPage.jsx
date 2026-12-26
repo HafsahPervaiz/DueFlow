@@ -12,26 +12,41 @@ const WEEKDAYS = [
 ];
 
 export default function SettingsPage({
+  user,
   settings,
   theme,
   onToggleTheme,
+  onUpdateProfile,
   onSaveSettings,
   onLoadSampleData,
+  onLogout,
 }) {
-  const [displayName, setDisplayName] = useState('Hafsah');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [headline, setHeadline] = useState('');
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+
   const [weeklyAvailability, setWeeklyAvailability] = useState({});
   const [dateOverrides, setDateOverrides] = useState([]);
   const [newOverrideDate, setNewOverrideDate] = useState('');
   const [newOverrideHours, setNewOverrideHours] = useState(2);
   const [newOverrideAvailable, setNewOverrideAvailable] = useState(true);
   const [newOverrideNote, setNewOverrideNote] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
+  const [isSavingAvail, setIsSavingAvail] = useState(false);
+
   const [showSampleConfirm, setShowSampleConfirm] = useState(false);
   const [isSeeding, setIsSeeding] = useState(false);
 
   useEffect(() => {
+    if (user) {
+      setFirstName(user.firstName || '');
+      setLastName(user.lastName || '');
+      setHeadline(user.headline || '');
+    }
+  }, [user]);
+
+  useEffect(() => {
     if (!settings) return;
-    setDisplayName(settings.displayName || 'Hafsah');
     setWeeklyAvailability(settings.weeklyAvailability || {});
     setDateOverrides(settings.dateOverrides || []);
   }, [settings]);
@@ -48,8 +63,7 @@ export default function SettingsPage({
 
   function handleAddOverride() {
     if (!newOverrideDate) return;
-    const exists = dateOverrides.some((o) => o.date === newOverrideDate);
-    if (exists) return;
+    if (dateOverrides.some((o) => o.date === newOverrideDate)) return;
     const mins = newOverrideAvailable
       ? Math.round(Number(newOverrideHours) * 60)
       : 0;
@@ -72,19 +86,34 @@ export default function SettingsPage({
     setDateOverrides((prev) => prev.filter((o) => o.date !== dateStr));
   }
 
-  async function handleSubmit(e) {
+  async function handleSaveProfile(e) {
     e.preventDefault();
-    if (isSaving) return;
-    setIsSaving(true);
+    if (isSavingProfile || !firstName.trim()) return;
+    setIsSavingProfile(true);
+    try {
+      await onUpdateProfile({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        headline: headline.trim(),
+      });
+    } finally {
+      setIsSavingProfile(false);
+    }
+  }
+
+  async function handleSaveAvailability(e) {
+    e.preventDefault();
+    if (isSavingAvail) return;
+    setIsSavingAvail(true);
     try {
       await onSaveSettings({
-        displayName: displayName.trim() || 'Hafsah',
+        displayName: firstName.trim() || user?.firstName || 'User',
         weeklyAvailability,
         dateOverrides,
         theme,
       });
     } finally {
-      setIsSaving(false);
+      setIsSavingAvail(false);
     }
   }
 
@@ -100,45 +129,96 @@ export default function SettingsPage({
 
   return (
     <div className="d-flex flex-column gap-4">
-      <form onSubmit={handleSubmit} className="d-flex flex-column gap-4">
-        {/* Profile & Appearance */}
-        <div className="surface-card">
-          <h6 className="fw-semibold mb-3">Profile &amp; Appearance</h6>
-          <div className="row g-3 align-items-end">
-            <div className="col-md-6">
-              <label className="form-label small fw-medium mb-1">
-                Display Name
-              </label>
-              <input
-                type="text"
-                className="form-control"
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                maxLength={60}
-                required
-              />
-            </div>
-            <div className="col-md-6">
-              <label className="form-label small fw-medium d-block mb-1">
-                Theme
-              </label>
-              <button
-                type="button"
-                className="btn btn-outline-theme"
-                onClick={onToggleTheme}
-              >
-                <i
-                  className={`bi ${
-                    theme === 'dark' ? 'bi-sun' : 'bi-moon'
-                  } me-2`}
-                />
-                {theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-              </button>
-            </div>
-          </div>
+      {/* Account Profile */}
+      <form onSubmit={handleSaveProfile} className="surface-card">
+        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+          <h6 className="fw-semibold mb-0">Profile</h6>
+          <button
+            type="button"
+            className="btn btn-outline-theme btn-sm"
+            onClick={onLogout}
+          >
+            <i className="bi bi-box-arrow-right me-1" />
+            Sign Out
+          </button>
         </div>
 
-        {/* Weekly Availability */}
+        <div className="row g-3">
+          <div className="col-md-4">
+            <label className="form-label small fw-medium mb-1">First Name *</label>
+            <input
+              type="text"
+              className="form-control"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              maxLength={40}
+              required
+            />
+          </div>
+          <div className="col-md-4">
+            <label className="form-label small fw-medium mb-1">Last Name</label>
+            <input
+              type="text"
+              className="form-control"
+              value={lastName}
+              onChange={(e) => setLastName(e.target.value)}
+              maxLength={40}
+            />
+          </div>
+          <div className="col-md-4">
+            <label className="form-label small fw-medium mb-1">Email</label>
+            <input
+              type="email"
+              className="form-control"
+              value={user?.email || ''}
+              disabled
+            />
+          </div>
+          <div className="col-md-8">
+            <label className="form-label small fw-medium mb-1">
+              Role / Program
+            </label>
+            <input
+              type="text"
+              className="form-control"
+              placeholder="e.g., Final-year BCA Student"
+              value={headline}
+              onChange={(e) => setHeadline(e.target.value)}
+              maxLength={80}
+            />
+          </div>
+          <div className="col-md-4 d-flex align-items-end justify-content-md-end">
+            <button
+              type="submit"
+              className="btn btn-sage btn-sm px-3"
+              disabled={isSavingProfile}
+            >
+              {isSavingProfile ? 'Saving...' : 'Update Profile'}
+            </button>
+          </div>
+        </div>
+      </form>
+
+      {/* Appearance */}
+      <div className="surface-card d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div>
+          <h6 className="fw-semibold mb-1">Appearance</h6>
+          <p className="text-secondary-theme small mb-0">
+            Choose between Sage &amp; Sand light mode or Graphite dark mode.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="theme-pill-toggle px-3 py-2"
+          onClick={onToggleTheme}
+        >
+          <i className={`bi ${theme === 'dark' ? 'bi-moon-stars-fill' : 'bi-sun-fill text-accent'}`} />
+          <span>{theme === 'dark' ? 'Dark Mode' : 'Light Mode'}</span>
+        </button>
+      </div>
+
+      {/* Availability & Overrides */}
+      <form onSubmit={handleSaveAvailability} className="d-flex flex-column gap-4">
         <div className="surface-card">
           <h6 className="fw-semibold mb-1">Weekly Availability</h6>
           <p className="text-secondary-theme small mb-3">
@@ -239,7 +319,6 @@ export default function SettingsPage({
           </div>
         </div>
 
-        {/* Date Overrides */}
         <div className="surface-card">
           <h6 className="fw-semibold mb-1">Date-Specific Adjustments</h6>
           <p className="text-secondary-theme small mb-3">
@@ -337,8 +416,12 @@ export default function SettingsPage({
         </div>
 
         <div className="d-flex justify-content-end">
-          <button type="submit" className="btn btn-accent px-4" disabled={isSaving}>
-            {isSaving ? 'Saving...' : 'Save Settings'}
+          <button
+            type="submit"
+            className="btn btn-accent px-4"
+            disabled={isSavingAvail}
+          >
+            {isSavingAvail ? 'Saving...' : 'Save Availability'}
           </button>
         </div>
       </form>
@@ -349,8 +432,8 @@ export default function SettingsPage({
           <div>
             <h6 className="fw-semibold mb-1">Sample Demonstration Tasks</h6>
             <p className="text-secondary-theme small mb-0">
-              Load realistic tasks with relative deadlines to explore conflict
-              detection and workload distribution.
+              Load realistic tasks into your account to test conflict detection
+              and daily workload planning.
             </p>
           </div>
           <button

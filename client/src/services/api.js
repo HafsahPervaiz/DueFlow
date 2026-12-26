@@ -2,8 +2,10 @@ const API_BASE = '/api';
 
 async function request(path, options = {}) {
   const config = {
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
+      'X-Requested-With': 'DueFlow',
       ...(options.headers || {}),
     },
     ...options,
@@ -26,8 +28,11 @@ async function request(path, options = {}) {
   }
 
   if (!response.ok) {
-    const message = data?.message || `Request failed with status ${response.status}`;
-    throw new Error(message);
+    const err = new Error(
+      data?.message || `Request failed with status ${response.status}`
+    );
+    err.status = response.status;
+    throw err;
   }
 
   return data;
@@ -35,6 +40,16 @@ async function request(path, options = {}) {
 
 export const api = {
   getHealth: () => request('/health'),
+
+  // Auth & Profile
+  register: (payload) =>
+    request('/auth/register', { method: 'POST', body: JSON.stringify(payload) }),
+  login: (payload) =>
+    request('/auth/login', { method: 'POST', body: JSON.stringify(payload) }),
+  logout: () => request('/auth/logout', { method: 'POST' }),
+  getMe: () => request('/auth/me'),
+  updateProfile: (payload) =>
+    request('/auth/profile', { method: 'PUT', body: JSON.stringify(payload) }),
 
   // Tasks
   getTasks: (params = {}) => {

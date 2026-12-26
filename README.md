@@ -29,13 +29,14 @@ DueFlow uses transparent, rule-based JavaScript calculations on the backend to:
 
 ## Features & Functionality
 
-- **Dashboard & Workload Overview**: Personalised greeting, active/completed/at-risk counts, today's suggested workload, utilisation progress, active conflict warnings with actionable suggestions, and upcoming commitments.
+- **Authentication & User Profile**: Registration, login, logout, `bcrypt` password hashing, persistent MongoDB-backed sessions (`express-session` + `connect-mongo`), CSRF protection, editable profile, and strict per-user data isolation.
+- **Dashboard & Workload Overview**: Sage & Sand welcome banner, circular Chart.js daily workload utilisation ring, clickable summary cards (Active tasks, Completed today, At risk), conflict warnings, today's tasks, and upcoming deadlines.
 - **Task Management & Subtasks**: Create, edit, delete (with confirmation), complete/reopen tasks, manage checklist subtasks, log partial progress, search, filter (status, category, priority, Fixed/Flexible), and sort.
 - **Availability & Preferences**: Configure weekday productive hours, daily active time windows (`startTime`–`endTime`), unavailable days, date-specific overrides, display name, and light/dark theme.
 - **Deadline Conflict Detection**: Cumulative and individual shortage detection, same-day deadline handling, and human-readable conflict explanations.
 - **Flexible Workload Distribution & Weekly Planner**: Week-by-week view (Previous / Current / Next week) with daily capacity bars, suggested allocations, and overloaded-day indicators.
 - **Available Time Finder**: Select `15m`, `30m`, `45m`, `1h`, `2h`, or a custom duration to find pending tasks that fit right now (or partial-progress suggestions).
-- **Productivity Insights**: Real data-driven Chart.js summaries (task status breakdown, remaining workload by category, completion rate, and recorded effort).
+- **Productivity Insights & Accomplishments**: Data-driven Chart.js summaries (task status, remaining workload by category), plus daily/weekly/monthly completion counts, recent completion history, and milestone badges.
 - **Focus Mode**: Optional 25-minute / 50-minute session timer linked to active tasks to log elapsed minutes directly to task progress.
 
 ---
@@ -89,14 +90,16 @@ Deadline-Planner/
 
 ## Database Design
 
-1. **`tasks` Collection (`server/models/Task.js`)**:
-   - `title`, `description`, `category` (`Academic`, `Internship`, `Work`, `Personal`, `Other`)
+1. **`users` Collection (`server/models/User.js`)**:
+   - `firstName`, `lastName`, `email` (unique, lowercase), `passwordHash` (bcrypt-hashed, excluded from JSON), `headline`
+2. **`tasks` Collection (`server/models/Task.js`)**:
+   - `userId` (ObjectId ref to `User`), `title`, `description`, `category` (`Academic`, `Internship`, `Work`, `Personal`, `Other`)
    - `deadline` (Date), `estimatedMinutes` (Integer >= 5), `completedMinutes` (Integer >= 0)
    - `priority` (`High`, `Medium`, `Low`), `status` (`Pending`, `In Progress`, `Completed`)
    - `deadlineType` (`Fixed`, `Flexible`), `resourceLink` (optional URL), `completedAt` (Date)
    - `subtasks`: Embedded array of `{ title, isCompleted }`
-2. **`settings` Collection (`server/models/Settings.js`)**:
-   - Single-user configuration document (`key: 'default'`)
+3. **`settings` Collection (`server/models/Settings.js`)**:
+   - Per-user configuration document (`userId` unique)
    - `displayName`, `theme` (`light` | `dark`)
    - `weeklyAvailability`: Per-weekday `{ isAvailable, startTime, endTime, productiveMinutes }`
    - `dateOverrides`: Array of `{ date, isAvailable, startTime, endTime, productiveMinutes, note }`
@@ -107,6 +110,11 @@ Deadline-Planner/
 
 | Method | Endpoint | Purpose |
 | :--- | :--- | :--- |
+| `POST` | `/api/auth/register` | Register a new user account and start session |
+| `POST` | `/api/auth/login` | Log in with email and password |
+| `POST` | `/api/auth/logout` | Destroy session and log out |
+| `GET` | `/api/auth/me` | Fetch current authenticated user |
+| `PUT` | `/api/auth/profile` | Update user profile details |
 | `GET` | `/api/health` | Check server and MongoDB connection status |
 | `GET` | `/api/tasks` | List tasks with optional search, filter, and sort params |
 | `POST` | `/api/tasks` | Create a new task with validation |
@@ -148,6 +156,7 @@ Create `server/.env` from `server/.env.example`:
 PORT=5000
 MONGODB_URI=mongodb://127.0.0.1:27017/cadence_planner
 CLIENT_URL=http://localhost:5173
+SESSION_SECRET=replace_with_a_long_random_secret
 ```
 
 ### 2. Install Dependencies
@@ -191,7 +200,7 @@ cd server
 npm test
 ```
 
-Verified unit tests (`12/12` passing) cover:
+Verified unit tests (`14/14` passing) cover:
 - Shortage detection (Case A: 8h required vs 5h available = 3h short)
 - Early deadline protection (Case B: early shortage not masked by later weekly hours)
 - Completed task exclusion (Case C)
@@ -199,9 +208,17 @@ Verified unit tests (`12/12` passing) cover:
 - Unavailable days & date overrides
 - Same-day deadline & current-time window capping
 - Overdue task classification
+- Multiple tasks sharing a deadline & Fixed vs Flexible suggestions
+- Daily/weekly/monthly accomplishments & milestones
 - Available Time Finder filtering & sorting
 - Empty task list handling
 - Input validation & ObjectId checks
+
+Run live API, auth, isolation, and MongoDB integration checks (requires Atlas IP whitelist / running MongoDB):
+```bash
+cd server
+node tests/liveApiCheck.js
+```
 
 Verify frontend production build:
 ```bash

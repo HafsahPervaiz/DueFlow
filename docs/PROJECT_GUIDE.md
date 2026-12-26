@@ -25,7 +25,16 @@ This guide explains how **DueFlow** works in practical, plain language so you ca
 
 ---
 
-## 3. How Frontend & Backend Communicate
+## 3. Authentication & User Ownership
+
+- **Registration & Login (`server/controllers/authController.js`)**: Passwords are never stored in plain text. `bcrypt.hash(password, 10)` generates a salted hash saved in `passwordHash` on the `User` model (`server/models/User.js`), and `toJSON` strips `passwordHash` from all API responses.
+- **Sessions (`server/server.js`)**: `express-session` stores session records in MongoDB via `connect-mongo` (`dueflow.sid` HTTP-only cookie).
+- **CSRF Protection & Protected Routes (`server/middleware/authMiddleware.js`)**: `requireAuth` blocks unauthenticated requests (`401`) on `/api/tasks`, `/api/settings`, and `/api/planner`. `csrfProtect` requires the custom `X-Requested-With: DueFlow` header on state-changing requests.
+- **Per-User Data Isolation**: Every task and settings query includes `userId: req.session.userId`, so users can only view or modify their own data.
+
+---
+
+## 4. How Frontend & Backend Communicate
 
 1. When `App.jsx` mounts, `loadAllData()` calls `api.getTasks()`, `api.getSettings()`, and `api.getPlannerOverview()` in parallel using `Promise.all`.
 2. When you create, edit, delete, complete, or log time on a task, `App.jsx` sends the change to Express, waits for MongoDB to save it, and then calls `refreshPlanAndTasks()` so the conflict warnings and daily plan update immediately.
