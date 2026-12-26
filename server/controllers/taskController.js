@@ -86,6 +86,14 @@ async function createTask(req, res, next) {
   }
 }
 
+function reopenTask(task) {
+  if (task.completedMinutes === task.estimatedMinutes) {
+    task.completedMinutes = 0;
+  }
+  task.status = task.completedMinutes > 0 ? 'In Progress' : 'Pending';
+  task.completedAt = null;
+}
+
 async function updateTask(req, res, next) {
   try {
     if (!isValidObjectId(req.params.id)) {
@@ -136,12 +144,12 @@ async function updateTask(req, res, next) {
     }
 
     if (req.body.status !== undefined) {
-      if (req.body.status === 'Completed' && existing.status !== 'Completed') {
-        existing.completedAt = new Date();
-      } else if (req.body.status !== 'Completed') {
-        existing.completedAt = null;
+      if (existing.status === 'Completed' && ['Pending', 'In Progress'].includes(req.body.status)) {
+        reopenTask(existing);
+      } else if (req.body.status !== existing.status) {
+        existing.status = req.body.status;
+        existing.completedAt = existing.status === 'Completed' ? new Date() : null;
       }
-      existing.status = req.body.status;
     }
 
     await existing.save();
@@ -183,8 +191,7 @@ async function toggleTaskStatus(req, res, next) {
     }
 
     if (task.status === 'Completed') {
-      task.status = task.completedMinutes > 0 ? 'In Progress' : 'Pending';
-      task.completedAt = null;
+      reopenTask(task);
     } else {
       task.status = 'Completed';
       task.completedAt = new Date();

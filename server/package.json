@@ -1,7 +1,7 @@
 {
-  "name": "cadence-planner-server",
+  "name": "dueflow-server",
   "version": "1.0.0",
-  "description": "Backend REST API and workload planning engine for Cadence Deadline Conflict Avoidance Planner",
+  "description": "REST API and workload planning engine for DueFlow",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

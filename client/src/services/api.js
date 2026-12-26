@@ -39,8 +39,6 @@ async function request(path, options = {}) {
 }
 
 export const api = {
-  getHealth: () => request('/health'),
-
   // Auth & Profile
   register: (payload) =>
     request('/auth/register', { method: 'POST', body: JSON.stringify(payload) }),

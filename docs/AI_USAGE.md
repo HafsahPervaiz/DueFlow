@@ -36,6 +36,8 @@ I asked Code0 to review the API routes, navigation, installation instructions an
 
 **Verification and outcome.** A separate assistant-run check confirmed 26 passing server tests and a successful production build with Vite's `--configLoader runner`. The default loader encountered a Windows permission error in the sandbox. I subsequently confirmed persistence after restarting the server. A clean installation remains unverified.
 
+**Assistant follow-up.** Code0 reproduced the reopening defect with a mock task. Both the toggle and edit paths kept every logged minute while marking the task active. Code0 added four tests, confirmed the two full-progress cases failed before the fix, and applied a shared reopening rule that preserves partial progress. All 30 isolated tests passed. Code0 also updated the package names and documentation, removed an unused client helper and verified the production build with Vite's runner loader. The isolated installation check could not start.
+
 ## Independent checks
 
 1. I located the create and update branches in `handleSaveTask` in App.jsx and the call to `refreshPlanAndTasks` after saving. I created a task and confirmed it remained after a refresh.

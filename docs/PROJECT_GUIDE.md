@@ -1,12 +1,12 @@
 # Project Guide — Understanding DueFlow
 
-This guide explains how **DueFlow** works in practical, plain language so you can navigate, modify, and explain every part of the codebase during your technical interview.
+This guide follows a request from the React interface through Express to MongoDB and explains how DueFlow calculates workload.
 
 ---
 
 ## 1. Where the Application Starts
 
-- **Backend**: Starts in `server/server.js`. It loads environment variables from `server/.env`, connects to MongoDB via `server/config/db.js`, registers Express middleware (`cors`, `express.json()`), and mounts three API route groups: `/api/tasks`, `/api/settings`, and `/api/planner`.
+- **Backend** — `server/server.js` loads environment variables, configures sessions and request checks, and connects through `server/config/db.js`. It exposes `/api/health` and mounts four route groups under `/api` for auth, tasks, settings and planner.
 - **Frontend**: Starts in `client/src/main.jsx`, which loads Bootstrap 5, Bootstrap Icons, `client/src/styles/theme.css`, and renders `client/src/App.jsx`.
 - **Development Proxy**: `client/vite.config.js` forwards any frontend request starting with `/api` to `http://localhost:5000`, so the React app can call `/api/tasks` directly without hardcoding server URLs.
 
@@ -14,13 +14,13 @@ This guide explains how **DueFlow** works in practical, plain language so you ca
 
 ## 2. What Each Major Folder Does
 
-- `server/models/` — Mongoose schemas (`Task.js` and `Settings.js`) that define what fields are stored in MongoDB and enforce database-level validation.
-- `server/controllers/` — Functions that receive HTTP requests, validate inputs, query MongoDB, and return JSON responses (`taskController.js`, `settingsController.js`, `plannerController.js`).
+- `server/models/` — Mongoose schemas for users, tasks and settings in `User.js`, `Task.js` and `Settings.js`.
+- `server/controllers/` — `authController.js` handles accounts and sessions. `taskController.js`, `settingsController.js` and `plannerController.js` handle tasks, preferences and computed plans.
 - `server/routes/` — Maps URL paths and HTTP methods (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`) to controller functions.
 - `server/utils/plannerEngine.js` — The brain of the application. Contains pure JavaScript functions for calculating daily availability, detecting deadline conflicts, distributing workload, and finding tasks for spare time.
 - `server/middleware/errorHandler.js` — Catches database/validation errors and checks if MongoDB is connected (`requireDbConnection`) before running queries.
 - `client/src/services/api.js` — Centralizes all `fetch()` calls to the backend so pages don't duplicate HTTP logic.
-- `client/src/pages/` — The 6 main screens (`DashboardPage`, `TasksPage`, `WeeklyPlannerPage`, `InsightsPage`, `FocusModePage`, `SettingsPage`).
+- `client/src/pages/` — `AuthPage` and the six signed-in screens for the dashboard, tasks, weekly planner, insights, focus mode and settings.
 - `client/src/components/` — Reusable UI pieces (`Sidebar`, `TaskFormModal`, `ProgressModal`, `ConfirmModal`, `EmptyState`, `ToastBanner`).
 
 ---
@@ -36,13 +36,13 @@ This guide explains how **DueFlow** works in practical, plain language so you ca
 
 ## 4. How Frontend & Backend Communicate
 
-1. When `App.jsx` mounts, `loadAllData()` calls `api.getTasks()`, `api.getSettings()`, and `api.getPlannerOverview()` in parallel using `Promise.all`.
+1. On startup, `App.jsx` checks the session through `GET /api/auth/me`. A signed-in session loads tasks, settings and the planner overview in parallel. A 401 response returns the user to the authentication screen.
 2. When you create, edit, delete, complete, or log time on a task, `App.jsx` sends the change to Express, waits for MongoDB to save it, and then calls `refreshPlanAndTasks()` so the conflict warnings and daily plan update immediately.
 3. If the backend or MongoDB is unreachable, `App.jsx` catches the error and displays a clear **Backend Connection Unavailable** card with a retry button.
 
 ---
 
-## 4. How a Task is Created and Stored
+### Task creation and reopening
 
 1. You click **Add Task** -> `TaskFormModal.jsx` opens.
 2. When submitted, `TaskFormModal` converts hours + minutes into **integer minutes** (`estimatedMinutes`, `completedMinutes`) and prevents duplicate clicks with `isSubmitting`.
@@ -50,6 +50,8 @@ This guide explains how **DueFlow** works in practical, plain language so you ca
 4. Subtasks are stored inside the same Task document as an embedded array (`subtasks: [{ title, isCompleted }]`). Subtask completion is kept separate from `completedMinutes` so checking off a step does not falsely alter time tracking.
 
 ---
+
+Reopening a completed task clears its completion date. A fully logged task returns to Pending with zero minutes logged and its full estimate available again. A task with partial progress returns to In Progress and keeps its logged minutes. A task with no logged time returns to Pending. The status toggle and edit form use the same rule.
 
 ## 5. How Deadline Conflict Detection Works
 
@@ -79,7 +81,7 @@ Look in `server/utils/plannerEngine.js` (`analyzeConflictsAndPlan`):
 
 ## 7. How to Locate & Modify Common Features
 
-- **Change risk thresholds (e.g., Tight buffer)** -> `server/utils/plannerEngine.js` around line 270.
+- **Risk thresholds** — See `analyzeConflictsAndPlan` in `server/utils/plannerEngine.js`.
 - **Add a new task category** -> Update the `enum` in `server/models/Task.js`, `CATEGORIES` in `client/src/components/TaskFormModal.jsx`, and filter options in `TasksPage.jsx` / `InsightsPage.jsx`.
 - **Adjust light/dark theme colors** -> Edit CSS variables in `client/src/styles/theme.css`.
 

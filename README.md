@@ -54,7 +54,7 @@ DueFlow uses transparent, rule-based JavaScript calculations on the backend to:
 ## Technologies Used
 
 - **Frontend**: React 18, Vite, JavaScript (JSX), React Router, Bootstrap 5, Bootstrap Icons, Custom CSS variables (Light/Dark themes), Chart.js (`react-chartjs-2`), Native Fetch API.
-- **Backend**: Node.js, Express.js, dotenv, cors.
+- **Backend**: Node.js, Express.js, dotenv, cors, bcrypt, express-session and connect-mongo.
 - **Database**: MongoDB with Mongoose ODM.
 - **Testing**: Node.js built-in test runner (`node --test`).
 
@@ -67,7 +67,7 @@ Deadline-Planner/
 ├── client/                     # React + Vite frontend
 │   ├── src/
 │   │   ├── components/         # Reusable UI (Sidebar, Modals, Toast, EmptyState)
-│   │   ├── pages/              # Dashboard, Tasks, WeeklyPlanner, Insights, Focus, Settings
+│   │   ├── pages/              # Auth, Dashboard, Tasks, WeeklyPlanner, Insights, Focus, Settings
 │   │   ├── services/api.js     # Fetch API client for backend REST endpoints
 │   │   ├── styles/theme.css    # Light/Dark CSS variables and layout styles
 │   │   ├── utils/formatters.js # Duration, date, and badge helpers
@@ -77,20 +77,23 @@ Deadline-Planner/
 │   └── vite.config.js          # Proxies /api to http://localhost:5000
 ├── server/                     # Node.js + Express backend
 │   ├── config/db.js            # MongoDB connection helper
-│   ├── controllers/            # Route handlers (tasks, settings, planner)
-│   ├── middleware/             # DB connection guard, 404 & error handler
-│   ├── models/                 # Mongoose schemas (Task, Settings)
-│   ├── routes/                 # Express REST routes
-│   ├── tests/                  # Automated unit tests (node --test)
+│   ├── controllers/            # Auth, task, settings and planner handlers
+│   ├── middleware/             # Session, CSRF, database and error checks
+│   ├── models/                 # Mongoose schemas (User, Task, Settings)
+│   ├── routes/                 # Auth, tasks, settings and planner endpoints
+│   ├── tests/                  # Isolated tests and separate live API check
 │   ├── utils/
 │   │   ├── plannerEngine.js    # Conflict detection, scheduling & time finder
 │   │   ├── sampleData.js       # Relative-date demonstration dataset
 │   │   ├── seedRunner.js       # Optional CLI seed script
+│   │   ├── sessionSecret.js    # Required session secret check
 │   │   └── validation.js       # Request payload & ObjectId validation
 │   ├── .env.example
 │   └── server.js               # Express app entry point
 ├── docs/
-│   ├── PROJECT_GUIDE.md        # Beginner-friendly architecture walkthrough
+│   ├── PROJECT_GUIDE.md        # Architecture and request flow
+│   ├── TESTING.md              # Verification records
+│   ├── evidence/               # Screenshots
 │   └── AI_USAGE.md             # Transparent AI & Code0 usage log
 ├── .gitignore
 └── README.md
@@ -183,11 +186,8 @@ Keep it out of version control. The server refuses to start if it is missing or 
 ### 2. Install Dependencies
 
 ```bash
-cd server
-npm install
-
-cd ../client
-npm install
+npm --prefix server ci
+npm --prefix client ci
 ```
 
 ### 3. Run the Application
@@ -229,13 +229,14 @@ cd server
 npm test
 ```
 
-All 26 isolated server tests passed. They cover the following cases.
+All 30 isolated server tests passed. They cover the following cases.
 
 - Authentication, session validation, account isolation and user-specific sample data
 - Shortage detection (Case A: 8h required vs 5h available = 3h short)
 - Early deadline protection (Case B: early shortage not masked by later weekly hours)
 - Completed task exclusion (Case C)
 - Partial progress subtraction (Case D)
+- Reopening through the status toggle or edit form, including workload and dashboard counts
 - Unavailable days & date overrides
 - Same-day deadline & current-time window capping
 - Overdue task classification
@@ -268,8 +269,6 @@ npm.cmd --prefix client run build -- --configLoader runner --outDir "$env:TEMP/d
 
 ## Known Limitations
 
-- Reopening a task with all its estimated minutes logged can leave it in progress with zero minutes remaining.
-
 - **Rule-Based Heuristic**: Uses deterministic deadline-first + priority sorting rather than mathematical optimisation; it provides practical daily suggestions rather than guaranteed optimal schedules.
 - **Local Timezone Assumption**: Designed around the user's local system timezone (tested for India Standard Time).
 - **Live MongoDB Required for Persistence**: All task and settings endpoints require a running MongoDB instance (local or Atlas); only the UI theme preference is cached in `localStorage`.
@@ -284,6 +283,6 @@ Antigravity helped build the MERN application and initial tests. ChatGPT helped 
 2. **Review deadline warnings.** Additional scenarios revealed three inconsistencies that the original 14 tests missed.
 3. **Correct and test the planner.** Code0 helped revise risk calculations and warning text and add four regression tests. All 18 server tests passed on commit `ad66908`.
 4. **Review account isolation.** Code0 helped tighten session handling and sample data ownership and add eight tests in commit `59777d1`.
-5. **Check submission readiness.** Code0 reviewed routes, setup and tracked files. All 26 tests passed and Vite built with the alternate config loader.
+5. **Check submission readiness.** Code0 reviewed routes, setup and tracked files, then fixed task reopening and added four tests. The suite grew from 26 to 30 passing tests. Vite built with the alternate config loader.
 
 See [the AI usage log](docs/AI_USAGE.md) for the evidence and verification steps.

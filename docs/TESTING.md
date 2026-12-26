@@ -19,6 +19,12 @@ I ran `npm.cmd --prefix server test` from the repository root. All 26 tests pass
 
 The assistant verified the frontend production build with Vite's runner config loader after the default loader encountered a Windows permission error.
 
+### Assistant verification during Activity 5
+
+The assistant ran `npm.cmd --prefix server test` before changes (26 passed), then added four isolated tests. The toggle and edit tests failed before the fix because a fully logged task reopened as In Progress. After the fix, all 30 passed. The tests use a mock task and the planner to check logged minutes, completion dates, active and completed counts, accomplishments and remaining workload.
+
+The standard build encountered a Windows access error loading the Vite configuration. `npm.cmd --prefix client run build -- --configLoader runner` succeeded. The isolated installation check could not start, so clean installation remains unverified.
+
 ## Antigravity browser checks
 
 Antigravity reported that registration, login, saving availability, reloading nine demo tasks, risk badges, weekly allocations, Insights charts, focus task selection, timer display and theme switching worked. These checks used a separate demo account.
