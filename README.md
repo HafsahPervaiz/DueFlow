@@ -118,6 +118,7 @@ Deadline-Planner/
 | `GET` | `/api/health` | Check server and MongoDB connection status |
 | `GET` | `/api/tasks` | List tasks with optional search, filter, and sort params |
 | `POST` | `/api/tasks` | Create a new task with validation |
+| `GET` | `/api/tasks/:id` | Retrieve one task for the signed-in user |
 | `PUT` | `/api/tasks/:id` | Update task fields or subtasks |
 | `DELETE` | `/api/tasks/:id` | Delete a task |
 | `PATCH` | `/api/tasks/:id/toggle` | Toggle task between Completed and Pending/In Progress |
@@ -145,8 +146,15 @@ All duration math uses **integer minutes** and **local time** (`server/utils/pla
 
 ## Prerequisites & Installation
 
-- **Node.js** (v18+ recommended; tested on v24.19.0) and **npm**
+- **Node.js** (20.8.0 or newer, tested on v24.19.0) and **npm**
 - **MongoDB** (local Community Server on `127.0.0.1:27017` or a MongoDB Atlas connection string)
+
+Clone the repository and open the project folder.
+
+```bash
+git clone https://github.com/HafsahPervaiz/DueFlow.git
+cd DueFlow
+```
 
 ### 1. Configure Environment Variables
 
@@ -211,7 +219,9 @@ cd server
 npm test
 ```
 
-Verified unit tests (`18/18` passing) cover:
+All 26 isolated server tests passed. They cover the following cases.
+
+- Authentication, session validation, account isolation and user-specific sample data
 - Shortage detection (Case A: 8h required vs 5h available = 3h short)
 - Early deadline protection (Case B: early shortage not masked by later weekly hours)
 - Completed task exclusion (Case C)
@@ -240,7 +250,15 @@ npm run build
 
 ---
 
+If Windows denies access while Vite loads its config, run this from the repository root in PowerShell. It writes the build to a temporary folder.
+
+```powershell
+npm.cmd --prefix client run build -- --configLoader runner --outDir "$env:TEMP/dueflow-build-check"
+```
+
 ## Known Limitations
+
+- Reopening a task with all its estimated minutes logged can leave it in progress with zero minutes remaining.
 
 - **Rule-Based Heuristic**: Uses deterministic deadline-first + priority sorting rather than mathematical optimisation; it provides practical daily suggestions rather than guaranteed optimal schedules.
 - **Local Timezone Assumption**: Designed around the user's local system timezone (tested for India Standard Time).
@@ -250,10 +268,12 @@ npm run build
 
 ## AI-Assisted Development
 
-Antigravity helped build the MERN application and initial tests. ChatGPT helped with planning, review and documentation. I used the Code0 extension in VS Code with Codex for three activities.
+Antigravity helped build the MERN application and initial tests. ChatGPT helped with planning, review and documentation. I used the Code0 extension in VS Code with Codex for five activities.
 
 1. **Trace task creation.** Code0 mapped the React form, Express route, MongoDB write and dashboard refresh.
 2. **Review deadline warnings.** Additional scenarios revealed three inconsistencies that the original 14 tests missed.
 3. **Correct and test the planner.** Code0 helped revise risk calculations and warning text and add four regression tests. All 18 server tests passed on commit `ad66908`.
+4. **Review account isolation.** Code0 helped tighten session handling and sample data ownership and add eight tests in commit `59777d1`.
+5. **Check submission readiness.** Code0 reviewed routes, setup and tracked files. All 26 tests passed and Vite built with the alternate config loader.
 
 See [the AI usage log](docs/AI_USAGE.md) for the evidence and verification steps.

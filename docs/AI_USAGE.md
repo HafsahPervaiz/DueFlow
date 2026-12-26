@@ -24,9 +24,21 @@ Antigravity helped implement the React interface, Express APIs, MongoDB models, 
 
 **Automated verification.** A separate assistant-run check of `npm.cmd --prefix server test` passed 18 of 18 tests. The four new cases check morning versus afternoon capacity, a short display window, a mix of deferred and impossible work, and a shared deadline.
 
+## Activity 4. Authentication and account isolation
+
+I used Code0 to check how DueFlow handles sessions and keeps users' tasks separate. It helped require a private session secret, regenerate the session after registration, handle failed logout and limit sample data changes to a verified account. The changes and eight new tests are in `59777d1`.
+
+**What I checked.** I compared two dashboards. My account showed two active tasks and the second account showed zero. This confirmed the visible difference. The automated tests used database doubles to check ownership and session handling.
+
+## Activity 5. Pre-submission review
+
+I asked Code0 to review the API routes, navigation, installation instructions and tracked configuration, and to run the tests and build without writing to a real database. It found outdated setup and test information, a missing single-task endpoint in the README and a possible zero-minute state when reopening a task.
+
+**Verification and outcome.** A separate assistant-run check confirmed 26 passing server tests and a successful production build with Vite's `--configLoader runner`. The default loader encountered a Windows permission error in the sandbox. Fresh installation, full browser testing and persistence after restarting the server remain unverified.
+
 ## Personal verification checklist
 
-These checks are pending. The automated results above do not establish manual verification.
+The following checks remain open.
 
 - [ ] Create a task, refresh the page and confirm that the task remains visible. Locate the save and refresh calls in App.jsx.
 - [ ] Compare the shared-deadline warning with the three-hour and five-hour shortages calculated above.
