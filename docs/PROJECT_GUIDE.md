@@ -89,4 +89,4 @@ Look in `server/utils/plannerEngine.js` (`analyzeConflictsAndPlan`):
 
 - **Why store durations in integer minutes?** Avoids floating-point rounding bugs (like `0.1 + 0.2 !== 0.3` hours) and makes all math exact.
 - **Why keep conflict/scheduling logic on the backend?** Single source of truth—the frontend displays calculated results instead of duplicating business logic.
-- **Limitations**: Single-user mode (no login), heuristic deadline-first scheduling (not global mathematical optimisation), and requires a live MongoDB connection for persistence.
+- **Limitations**: Heuristic deadline-first scheduling (not global mathematical optimisation), and requires a live MongoDB connection for persistence.

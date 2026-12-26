@@ -200,7 +200,7 @@ cd server
 npm test
 ```
 
-Verified unit tests (`14/14` passing) cover:
+Verified unit tests (`18/18` passing) cover:
 - Shortage detection (Case A: 8h required vs 5h available = 3h short)
 - Early deadline protection (Case B: early shortage not masked by later weekly hours)
 - Completed task exclusion (Case C)
@@ -213,6 +213,7 @@ Verified unit tests (`14/14` passing) cover:
 - Available Time Finder filtering & sorting
 - Empty task list handling
 - Input validation & ObjectId checks
+- Four planner regressions covering missed deadlines, deferred work, mixed shortages and shared-deadline messages
 
 Run live API, auth, isolation, and MongoDB integration checks (requires Atlas IP whitelist / running MongoDB):
 ```bash
@@ -230,7 +231,6 @@ npm run build
 
 ## Known Limitations
 
-- **Single-User Local Planner**: Designed as a single-user personal planner without multi-user authentication or login accounts.
 - **Rule-Based Heuristic**: Uses deterministic deadline-first + priority sorting rather than mathematical optimisation; it provides practical daily suggestions rather than guaranteed optimal schedules.
 - **Local Timezone Assumption**: Designed around the user's local system timezone (tested for India Standard Time).
 - **Live MongoDB Required for Persistence**: All task and settings endpoints require a running MongoDB instance (local or Atlas); only the UI theme preference is cached in `localStorage`.
@@ -239,4 +239,10 @@ npm run build
 
 ## AI-Assisted Development
 
-This project was built with AI assistance using Antigravity for architecture, implementation, and unit testing, with **Code0** reserved for independent VS Code review and verification. See [docs/AI_USAGE.md](docs/AI_USAGE.md) for the full, honest log.
+Antigravity helped build the MERN application and initial tests. ChatGPT helped with planning, review and documentation. I used the Code0 extension in VS Code with Codex for three activities.
+
+1. **Trace task creation.** Code0 mapped the React form, Express route, MongoDB write and dashboard refresh.
+2. **Review deadline warnings.** Additional scenarios revealed three inconsistencies that the original 14 tests missed.
+3. **Correct and test the planner.** Code0 helped revise risk calculations and warning text and add four regression tests. All 18 server tests passed on commit `ad66908`.
+
+See [the AI usage log](docs/AI_USAGE.md) for the evidence and verification steps.

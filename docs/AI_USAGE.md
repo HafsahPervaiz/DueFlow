@@ -1,64 +1,33 @@
-# AI-Assisted Development & Code0 Usage Log
+# AI-assisted development of DueFlow
 
-This document transparently tracks AI tools used during the development of **DueFlow — Deadline & Workload Planner**, separating completed assistance from pending **Code0** VS Code review activities.
+Antigravity helped implement the React interface, Express APIs, MongoDB models, authentication, planning logic and initial tests. ChatGPT helped with planning, review and documentation. The activities below used Code0 in VS Code with Codex.
 
----
+## 1. Trace a new task through the MERN stack
 
-## Part 1: Completed AI Assistance (Antigravity)
+**Goal.** Understand how the dashboard receives a newly saved task.
 
-| Field | Details |
-| :--- | :--- |
-| **AI Tool Used** | Antigravity |
-| **Development Activity** | Full-stack MERN scaffolding, planner engine design, frontend UI, and unit test suite |
-| **Problem / Objective** | Build a clean, student-understandable MERN application implementing deadline conflict detection, flexible workload distribution, available time finder, and light/dark theming |
-| **Assistance Received** | Generated Express/Mongoose backend models, REST controllers, `plannerEngine.js` rule-based conflict/scheduling functions, `node:test` unit tests, React + Bootstrap 5 UI pages, and documentation |
-| **Relevant Files** | `server/utils/plannerEngine.js`, `server/models/Task.js`, `server/models/Settings.js`, `server/controllers/*`, `server/tests/*`, `client/src/*`, `README.md`, `docs/PROJECT_GUIDE.md` |
-| **Independent Verification Performed** | Executed `node --test tests/*.test.js` (12/12 unit tests passing) and `npm run build` in `client/` (Vite production bundle verified); pending live MongoDB connection & manual UI walkthrough |
-| **Final Outcome** | Core backend, planner engine, frontend build, and automated unit tests verified |
-| **Related Git Commit** | Initial milestone commits in local Git history |
+**Assistance and outcome.** Code0 traced the form submission through the client API, server route, controller and database model. This read-only review identified where to look if a saved task fails to appear.
 
----
+**Source check.** A separate assistant review confirmed that `TaskFormModal.jsx` calls the save handler in `client/src/App.jsx`. For a new task, `handleSaveTask` calls `api.createTask`. The POST route calls the server controller, which validates the payload, takes the user ID from the session and calls `Task.create`. The client then calls `refreshPlanAndTasks`.
 
-## Part 2: Pending Code0 VS Code Extension Activities
+## 2. Investigate misleading deadline warnings
 
-> **Note**: The activities below are templates prepared for genuine **Code0** (`frigga.code0`) usage inside VS Code. Do not mark them complete until you have actually performed and verified each activity in VS Code.
+**Goal.** Check whether each warning reflected the work that could fit by the actual deadline.
 
-### Activity 1: Architecture & Codebase Understanding (Pending)
-- **AI Tool Used**: Code0 (VS Code Extension)
-- **Development Activity**: Codebase walkthrough and architecture review
-- **Problem / Objective**: Verify understanding of how `App.jsx`, `plannerEngine.js`, and MongoDB models interact
-- **Assistance Received**: *(To be filled after using Code0)*
-- **Relevant Files**: `server/server.js`, `server/utils/plannerEngine.js`, `client/src/App.jsx`
-- **Independent Verification Performed**: *(To be filled)*
-- **Final Outcome**: Pending
-- **Related Git Commit**: *(Optional)*
+**Assistance and outcome.** Code0 ran the original 14 server tests and additional scenarios. The original tests passed, but the extra checks identified three issues. An earlier shortfall could affect a later task, work outside the visible days could appear impossible, and a warning could confuse the shortage for one task with the combined shortage. No files were edited during this review.
 
-### Activity 2: Deadline Conflict Calculation Verification (Pending)
-- **AI Tool Used**: Code0 (VS Code Extension)
-- **Development Activity**: Review edge cases in `plannerEngine.js` (same-day deadlines, partial progress, unavailable days)
-- **Problem / Objective**: Confirm conflict detection and shortage explanations are accurate and explainable
-- **Assistance Received**: *(To be filled after using Code0)*
-- **Relevant Files**: `server/utils/plannerEngine.js`, `server/tests/plannerEngine.test.js`
-- **Independent Verification Performed**: *(To be filled)*
-- **Final Outcome**: Pending
-- **Related Git Commit**: *(Optional)*
+**Arithmetic check.** With five hours available, an eight-hour task alone is three hours short. Adding a two-hour task due at the same time makes the total shortage five hours.
 
-### Activity 3: Backend Validation & Error Handling Review (Pending)
-- **AI Tool Used**: Code0 (VS Code Extension)
-- **Development Activity**: Audit `taskController.js`, `settingsController.js`, and `validation.js` for edge-case inputs
-- **Problem / Objective**: Ensure invalid payloads, bad ObjectIds, and database errors return clean HTTP responses
-- **Assistance Received**: *(To be filled after using Code0)*
-- **Relevant Files**: `server/utils/validation.js`, `server/controllers/taskController.js`, `server/middleware/errorHandler.js`
-- **Independent Verification Performed**: *(To be filled)*
-- **Final Outcome**: Pending
-- **Related Git Commit**: *(Optional)*
+## 3. Fix the warnings and add regression tests
 
-### Activity 4: Additional Edge-Case Tests or Enhancement (Pending)
-- **AI Tool Used**: Code0 (VS Code Extension)
-- **Development Activity**: Add an extra unit test or small UI/API improvement guided by Code0
-- **Problem / Objective**: Strengthen test coverage and verify end-to-end functionality with live MongoDB
-- **Assistance Received**: *(To be filled after using Code0)*
-- **Relevant Files**: `server/tests/*`
-- **Independent Verification Performed**: *(To be filled)*
-- **Final Outcome**: Pending
-- **Related Git Commit**: *(Optional)*
+**Assistance and outcome.** I approved the targeted plan. Code0 updated `server/utils/plannerEngine.js` and `server/tests/plannerEngine.test.js`. The planner reserves only time earlier work could use, distinguishes deferred work from missed work, and explains both shortage figures. I committed and pushed the two files in `ad66908`.
+
+**Automated verification.** A separate assistant-run check of `npm.cmd --prefix server test` passed 18 of 18 tests. The four new cases check morning versus afternoon capacity, a short display window, a mix of deferred and impossible work, and a shared deadline.
+
+## Personal verification checklist
+
+These checks are pending. The automated results above do not establish manual verification.
+
+- [ ] Create a task, refresh the page and confirm that the task remains visible. Locate the save and refresh calls in App.jsx.
+- [ ] Compare the shared-deadline warning with the three-hour and five-hour shortages calculated above.
+- [ ] Run the server suite locally and inspect the four new results.
