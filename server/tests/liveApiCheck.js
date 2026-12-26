@@ -168,15 +168,14 @@ async function runLiveChecks() {
     console.log('ALL LIVE API, AUTH, ISOLATION & MONGODB CHECKS PASSED!');
   } finally {
     // Cleanup ONLY isolated test records
+    await User.deleteMany({ email: { $in: [emailA, emailB] } });
     if (userAId) {
       await Task.deleteMany({ userId: userAId });
       await Settings.deleteMany({ userId: userAId });
-      await User.deleteOne({ _id: userAId });
     }
     if (userBId) {
       await Task.deleteMany({ userId: userBId });
       await Settings.deleteMany({ userId: userBId });
-      await User.deleteOne({ _id: userBId });
     }
     server.close();
     await mongoose.disconnect();

@@ -7,6 +7,11 @@ async function connectDB() {
     const conn = await mongoose.connect(uri, {
       serverSelectionTimeoutMS: 5000,
     });
+    // Drop legacy single-user unique index on settings.key if it exists
+    await mongoose.connection
+      .collection('settings')
+      .dropIndex('key_1')
+      .catch(() => {});
     console.log(`MongoDB connected: ${conn.connection.host}`);
     return true;
   } catch (error) {
