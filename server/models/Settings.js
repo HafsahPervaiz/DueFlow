@@ -82,15 +82,20 @@ const defaultWeekend = () => ({
 
 const settingsSchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      unique: true,
+      sparse: true,
+    },
     key: {
       type: String,
       default: 'default',
-      unique: true,
     },
     displayName: {
       type: String,
       trim: true,
-      default: 'Hafsah',
+      default: 'User',
       minlength: [1, 'Display name cannot be empty'],
       maxlength: [60, 'Display name cannot exceed 60 characters'],
     },

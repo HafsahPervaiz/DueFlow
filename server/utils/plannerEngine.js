@@ -461,10 +461,90 @@ function analyzeConflictsAndPlan(tasks, settings, referenceNow = new Date(), hor
       todayAllocatedMinutes: todaySlot.allocatedMinutes,
       todayUtilisationPercent: todayUtilisation,
     },
+    accomplishments: computeAccomplishments(completedTasks, now),
     taskEvaluations,
     conflicts,
     dailySchedule,
     unscheduledWork,
+  };
+}
+
+/**
+ * Computes real completion statistics (today, this week, this month),
+ * recent completion history, and simple milestone badges.
+ */
+function computeAccomplishments(completedTasks, referenceNow = new Date()) {
+  const now = new Date(referenceNow);
+  const todayKey = toLocalDateKey(now);
+  const monthPrefix = todayKey.slice(0, 7);
+
+  // Start of current week (Monday 00:00 local time)
+  const weekStart = new Date(now);
+  weekStart.setHours(0, 0, 0, 0);
+  const day = weekStart.getDay();
+  const diffToMon = day === 0 ? -6 : 1 - day;
+  weekStart.setDate(weekStart.getDate() + diffToMon);
+
+  let completedToday = 0;
+  let completedThisWeek = 0;
+  let completedThisMonth = 0;
+
+  const datedList = [];
+
+  for (const task of completedTasks) {
+    const doneDate = new Date(task.completedAt || task.updatedAt || now);
+    const doneKey = toLocalDateKey(doneDate);
+
+    if (doneKey === todayKey) completedToday += 1;
+    if (doneDate >= weekStart && doneDate <= now) completedThisWeek += 1;
+    if (doneKey.startsWith(monthPrefix)) completedThisMonth += 1;
+
+    datedList.push({
+      taskId: String(task._id || task.id || ''),
+      title: task.title,
+      category: task.category,
+      estimatedMinutes: task.estimatedMinutes,
+      completedAt: doneDate.toISOString(),
+    });
+  }
+
+  datedList.sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt));
+
+  const totalCompleted = completedTasks.length;
+  const milestones = [
+    {
+      id: 'first',
+      label: 'First Step',
+      description: 'Complete your first task',
+      earned: totalCompleted >= 1,
+    },
+    {
+      id: 'today',
+      label: 'Daily Momentum',
+      description: 'Complete at least 1 task today',
+      earned: completedToday >= 1,
+    },
+    {
+      id: 'five',
+      label: 'Steady Pace',
+      description: 'Complete 5 tasks overall',
+      earned: totalCompleted >= 5,
+    },
+    {
+      id: 'ten',
+      label: 'Deadline Pro',
+      description: 'Complete 10 tasks overall',
+      earned: totalCompleted >= 10,
+    },
+  ];
+
+  return {
+    totalCompleted,
+    completedToday,
+    completedThisWeek,
+    completedThisMonth,
+    recentCompleted: datedList.slice(0, 5),
+    milestones,
   };
 }
 
@@ -564,4 +644,5 @@ module.exports = {
   analyzeConflictsAndPlan,
   findTasksForDuration,
   getTaskRemainingMinutes,
+  computeAccomplishments,
 };

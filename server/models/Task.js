@@ -18,6 +18,12 @@ const subtaskSchema = new mongoose.Schema(
 
 const taskSchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      index: true,
+      default: null,
+    },
     title: {
       type: String,
       required: [true, 'Task title is required'],

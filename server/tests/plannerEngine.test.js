@@ -259,4 +259,83 @@ test('Empty task list produces clean zeroed summary without errors', () => {
   assert.equal(result.summary.activeTasks, 0);
   assert.equal(result.conflicts.length, 0);
   assert.equal(result.dailySchedule[0].allocatedMinutes, 0);
+  assert.equal(result.accomplishments.completedToday, 0);
+});
+
+test('Multiple tasks sharing a deadline trigger cumulative shortage and Fixed vs Flexible suggestions', () => {
+  const settings = makeSettings(180); // 3h today + 3h tomorrow = 6h before tomorrow night
+  const tuesdayNight = new Date(2026, 2, 3, 22, 0, 0, 0);
+
+  const tasks = [
+    {
+      _id: 'f1',
+      title: 'Fixed Exam',
+      category: 'Academic',
+      priority: 'High',
+      deadlineType: 'Fixed',
+      deadline: tuesdayNight,
+      estimatedMinutes: 240, // 4h
+      completedMinutes: 0,
+      status: 'Pending',
+    },
+    {
+      _id: 'fl1',
+      title: 'Flexible Revision',
+      category: 'Personal',
+      priority: 'Low',
+      deadlineType: 'Flexible',
+      deadline: tuesdayNight,
+      estimatedMinutes: 240, // 4h -> total 8h vs 6h available = 2h shortage
+      completedMinutes: 0,
+      status: 'Pending',
+    },
+  ];
+
+  const result = analyzeConflictsAndPlan(tasks, settings, MON_MORNING);
+  assert.equal(result.conflicts.length, 1);
+  assert.equal(result.conflicts[0].shortageMinutes, 120);
+  assert.ok(
+    result.conflicts[0].suggestions.some((s) => s.includes('Flexible Revision'))
+  );
+});
+
+test('Accomplishments accurately count today, this week, and this month completions', () => {
+  const settings = makeSettings(240);
+  const todayDone = new Date(2026, 2, 2, 7, 30, 0, 0);
+  const lastMonthDone = new Date(2026, 1, 15, 14, 0, 0, 0);
+
+  const tasks = [
+    {
+      _id: 'd1',
+      title: 'Morning Review',
+      category: 'Academic',
+      priority: 'Medium',
+      deadlineType: 'Flexible',
+      deadline: todayDone,
+      estimatedMinutes: 45,
+      completedMinutes: 45,
+      status: 'Completed',
+      completedAt: todayDone,
+    },
+    {
+      _id: 'd2',
+      title: 'Last Month Task',
+      category: 'Work',
+      priority: 'Low',
+      deadlineType: 'Flexible',
+      deadline: lastMonthDone,
+      estimatedMinutes: 60,
+      completedMinutes: 60,
+      status: 'Completed',
+      completedAt: lastMonthDone,
+    },
+  ];
+
+  const result = analyzeConflictsAndPlan(tasks, settings, MON_MORNING);
+  assert.equal(result.accomplishments.totalCompleted, 2);
+  assert.equal(result.accomplishments.completedToday, 1);
+  assert.equal(result.accomplishments.completedThisWeek, 1);
+  assert.equal(result.accomplishments.completedThisMonth, 1);
+  assert.equal(result.accomplishments.milestones.find((m) => m.id === 'first').earned, true);
+  assert.equal(result.accomplishments.milestones.find((m) => m.id === 'today').earned, true);
 });

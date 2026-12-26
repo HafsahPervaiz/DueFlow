@@ -9,9 +9,10 @@ const { buildSampleTasks } = require('../utils/sampleData');
 async function getPlannerOverview(req, res, next) {
   try {
     const horizonDays = Math.min(35, Math.max(7, Number(req.query.days) || 21));
+    const userId = req.session.userId;
     const [tasks, settings] = await Promise.all([
-      Task.find().sort({ deadline: 1 }),
-      getOrCreateSettings(),
+      Task.find({ userId }).sort({ deadline: 1 }),
+      getOrCreateSettings(userId),
     ]);
 
     const plan = analyzeConflictsAndPlan(tasks, settings, new Date(), horizonDays);
@@ -31,7 +32,10 @@ async function getAvailableTimeMatches(req, res, next) {
       });
     }
 
-    const tasks = await Task.find({ status: { $ne: 'Completed' } });
+    const tasks = await Task.find({
+      userId: req.session.userId,
+      status: { $ne: 'Completed' },
+    });
     const result = findTasksForDuration(tasks, minutes, new Date());
     res.json({ success: true, data: result });
   } catch (error) {
@@ -41,7 +45,8 @@ async function getAvailableTimeMatches(req, res, next) {
 
 async function loadSampleData(req, res, next) {
   try {
-    const existingCount = await Task.countDocuments();
+    const userId = req.session.userId;
+    const existingCount = await Task.countDocuments({ userId });
     const replace = Boolean(req.body?.replace);
 
     if (existingCount > 0 && !replace) {
@@ -53,10 +58,13 @@ async function loadSampleData(req, res, next) {
     }
 
     if (replace) {
-      await Task.deleteMany({});
+      await Task.deleteMany({ userId });
     }
 
-    const sampleTasks = buildSampleTasks(new Date());
+    const sampleTasks = buildSampleTasks(new Date()).map((t) => ({
+      ...t,
+      userId,
+    }));
     const inserted = await Task.insertMany(sampleTasks);
 
     res.status(201).json({

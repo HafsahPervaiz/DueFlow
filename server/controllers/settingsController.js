@@ -1,9 +1,9 @@
 const Settings = require('../models/Settings');
 
-async function getOrCreateSettings() {
-  let settings = await Settings.findOne({ key: 'default' });
+async function getOrCreateSettings(userId, fallbackName = 'User') {
+  let settings = await Settings.findOne({ userId });
   if (!settings) {
-    settings = await Settings.create({ key: 'default' });
+    settings = await Settings.create({ userId, displayName: fallbackName });
   }
   return settings;
 }
@@ -28,7 +28,7 @@ function validateDayBlock(day, label) {
 
 async function getSettings(req, res, next) {
   try {
-    const settings = await getOrCreateSettings();
+    const settings = await getOrCreateSettings(req.session.userId);
     res.json({ success: true, data: settings });
   } catch (error) {
     next(error);
@@ -37,7 +37,7 @@ async function getSettings(req, res, next) {
 
 async function updateSettings(req, res, next) {
   try {
-    const settings = await getOrCreateSettings();
+    const settings = await getOrCreateSettings(req.session.userId);
     const { displayName, weeklyAvailability, dateOverrides, theme } = req.body;
 
     if (displayName !== undefined) {

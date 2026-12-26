@@ -6,7 +6,7 @@ const PRIORITY_RANK = { High: 1, Medium: 2, Low: 3 };
 async function getTasks(req, res, next) {
   try {
     const { status, category, priority, deadlineType, search, sortBy } = req.query;
-    const filter = {};
+    const filter = { userId: req.session.userId };
 
     if (status && status !== 'All') filter.status = status;
     if (category && category !== 'All') filter.category = category;
@@ -40,7 +40,7 @@ async function getTaskById(req, res, next) {
       return res.status(400).json({ success: false, message: 'Invalid task ID format.' });
     }
 
-    const task = await Task.findById(req.params.id);
+    const task = await Task.findOne({ _id: req.params.id, userId: req.session.userId });
     if (!task) {
       return res.status(404).json({ success: false, message: 'Task not found.' });
     }
@@ -59,6 +59,7 @@ async function createTask(req, res, next) {
     }
 
     const payload = {
+      userId: req.session.userId,
       title: req.body.title.trim(),
       description: (req.body.description || '').trim(),
       category: req.body.category || 'Academic',
@@ -91,7 +92,7 @@ async function updateTask(req, res, next) {
       return res.status(400).json({ success: false, message: 'Invalid task ID format.' });
     }
 
-    const existing = await Task.findById(req.params.id);
+    const existing = await Task.findOne({ _id: req.params.id, userId: req.session.userId });
     if (!existing) {
       return res.status(404).json({ success: false, message: 'Task not found.' });
     }
@@ -156,7 +157,10 @@ async function deleteTask(req, res, next) {
       return res.status(400).json({ success: false, message: 'Invalid task ID format.' });
     }
 
-    const deleted = await Task.findByIdAndDelete(req.params.id);
+    const deleted = await Task.findOneAndDelete({
+      _id: req.params.id,
+      userId: req.session.userId,
+    });
     if (!deleted) {
       return res.status(404).json({ success: false, message: 'Task not found.' });
     }
@@ -173,7 +177,7 @@ async function toggleTaskStatus(req, res, next) {
       return res.status(400).json({ success: false, message: 'Invalid task ID format.' });
     }
 
-    const task = await Task.findById(req.params.id);
+    const task = await Task.findOne({ _id: req.params.id, userId: req.session.userId });
     if (!task) {
       return res.status(404).json({ success: false, message: 'Task not found.' });
     }
@@ -199,7 +203,7 @@ async function recordProgress(req, res, next) {
       return res.status(400).json({ success: false, message: 'Invalid task ID format.' });
     }
 
-    const task = await Task.findById(req.params.id);
+    const task = await Task.findOne({ _id: req.params.id, userId: req.session.userId });
     if (!task) {
       return res.status(404).json({ success: false, message: 'Task not found.' });
     }
